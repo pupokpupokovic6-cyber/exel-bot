@@ -389,19 +389,16 @@ async def on_button(update: Update, ctx):
         await q.edit_message_text(t["price"], reply_markup=kb, parse_mode="HTML")
 
     elif data == "pay":
-        txt = t["pay"].format(
-            usdt_trc=PAYMENT["usdt_trc"],
-            usdt_bep=PAYMENT["usdt_bep"],
-            btc=PAYMENT["btc"],
-        )
-        kb = InlineKeyboardMarkup([
-            [InlineKeyboardButton("📋 Copy USDT TRC20", copy_text=PAYMENT["usdt_trc"])],
-            [InlineKeyboardButton("📋 Copy USDT BEP20", copy_text=PAYMENT["usdt_bep"])],
-            [InlineKeyboardButton("📋 Copy BTC", copy_text=PAYMENT["btc"])],
-            [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
-        ])
-        await q.edit_message_text(txt, reply_markup=kb, parse_mode="HTML")
-
+    txt = t["pay"].format(
+        usdt_trc=PAYMENT["usdt_trc"],
+        usdt_bep=PAYMENT["usdt_bep"],
+        btc=PAYMENT["btc"],
+    )
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
+    ])
+    await q.edit_message_text(txt, reply_markup=kb, parse_mode="HTML")
+  
     elif data == "prompts_menu":
         await q.edit_message_text(t["choose_ai"], reply_markup=prompts_kb(lang))
 
