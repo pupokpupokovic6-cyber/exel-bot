@@ -12,78 +12,56 @@ PLANS = {"month": 30, "life": None}
 logging.basicConfig(level=logging.INFO)
 
 PAYMENT = {
-    "btc":  "bc1qd2m9n6unk2egwsl7rx7e53mfeunc5es0sr6mm9",
+    "btc": "bc1qd2m9n6unk2egwsl7rx7e53mfeunc5es0sr6mm9",
     "usdt_trc": "TU1eYzJBzNNg3yV1hTu2RJEFWfXzu5Uw6J",
     "usdt_bep": "0x2680EF55Df108170bED40873F36DDAC9B96c8c2D",
 }
 
 PROMPTS = {
-    "claude": {
-        "name": "🤖 Claude",
-        "items": [
-            ("(TOP) Fable 5.2", "60"),
-            ("Fable 5.1", "50"),
-            ("(TOP) Opus 5.5", "40"),
-            ("Opus 5 (Cheats)", "35"),
-            ("Opus 4.6-4.7", "30"),
-            ("Opus 4.8", "25"),
-            ("Haiku 5.5", "20"),
-            ("Sonnet 5.5", "20"),
-            ("Sonnet 4.6 (Thinking/Max)", "15"),
-        ],
-    },
-    "chatgpt": {
-        "name": "🤖 ChatGPT",
-        "items": [
-            ("(TOP) Astra 6.3", "30", "40"),
-            ("(TOP) Astra 6.2", "40"),
-            ("Sol 6.2", "35"),
-            ("Astra 6-6.1 (MAX)", "30"),
-            ("Sol 6.1", "25"),
-            ("Luna 6", "20"),
-            ("Luna 5.6", "15"),
-        ],
-    },
-    "gemini": {
-        "name": "🤖 Gemini",
-        "items": [
-            ("Argon 4", "30"),
-            ("Flash 3.8", "20"),
-            ("Flash-Lite 3.5", "15"),
-        ],
-    },
-    "deepseek": {
-        "name": "🐋 DeepSeek",
-        "items": [
-            ("(TOP) 4.1", "10"),
-        ],
-    },
-    "kimi": {
-        "name": "🌙 Kimi",
-        "items": [
-            ("K3.1 Pro", "30"),
-            ("K3 Max", "20"),
-        ],
-    },
-    "grok": {
-        "name": "🤖 Grok",
-        "items": [
-            ("4.7", "20"),
-            ("Code/Cheat", "15"),
-        ],
-    },
-    "qwen": {
-        "name": "🤖 Qwen",
-        "items": [
-            ("4 (without thinking)", "30"),
-            ("3.8 MAX", "20"),
-        ],
-    },
+    "claude": ("🤖 Claude", [
+        ("(TOP) Fable 5.2", "60"),
+        ("Fable 5.1", "50"),
+        ("(TOP) Opus 5.5", "40"),
+        ("Opus 5 (Cheats)", "35"),
+        ("Opus 4.6-4.7", "30"),
+        ("Opus 4.8", "25"),
+        ("Haiku 5.5", "20"),
+        ("Sonnet 5.5", "20"),
+        ("Sonnet 4.6 (Thinking/Max)", "15"),
+    ]),
+    "chatgpt": ("🤖 ChatGPT", [
+        ("(TOP) Astra 6.3", "30", "40"),
+        ("(TOP) Astra 6.2", "40"),
+        ("Sol 6.2", "35"),
+        ("Astra 6-6.1 (MAX)", "30"),
+        ("Sol 6.1", "25"),
+        ("Luna 6", "20"),
+        ("Luna 5.6", "15"),
+    ]),
+    "gemini": ("🤖 Gemini", [
+        ("Argon 4", "30"),
+        ("Flash 3.8", "20"),
+        ("Flash-Lite 3.5", "15"),
+    ]),
+    "deepseek": ("🐋 DeepSeek", [
+        ("(TOP) 4.1", "10"),
+    ]),
+    "kimi": ("🌙 Kimi", [
+        ("K3.1 Pro", "30"),
+        ("K3 Max", "20"),
+    ]),
+    "grok": ("🤖 Grok", [
+        ("4.7", "20"),
+        ("Code/Cheat", "15"),
+    ]),
+    "qwen": ("🤖 Qwen", [
+        ("4 (without thinking)", "30"),
+        ("3.8 MAX", "20"),
+    ]),
 }
 
 TEXTS = {
     "en": {
-        "choose_lang": "🌍 Please choose your language:",
         "welcome": (
             "🎄✨ <b>Welcome to ShopExel!</b> ✨🎄\n\n"
             "👋 I'm the automated assistant for AI jailbreak prompts.\n"
@@ -108,8 +86,8 @@ TEXTS = {
             "• 1 Month: <s>$50</s> <b>$35</b> 🔥\n"
             "• Lifetime: <s>$90</s> <b>$70</b> 💎\n\n"
             "📋 Tap <b>Available prompts</b> to see models and prices.\n\n"
-            "⚠️ <b>Important:</b> prompts are updated regularly, so some models may be temporarily unavailable. "
-            "DM @shopexel to check current availability and discounts.\n\n"
+            "⚠️ <b>Important:</b> prompts are updated regularly, some models may be temporarily unavailable. "
+            "DM @shopexel to check availability and discounts.\n\n"
             "✅ 40-day guarantee, constant updates, setup guides.\n"
             "💳 <b>Payment:</b> crypto only — tap <b>Pay</b> for wallets.\n"
             "📩 After payment send the TxID to @shopexel for your code."
@@ -118,31 +96,84 @@ TEXTS = {
             "💳 <b>Payment details</b>\n\n"
             "🟢 <b>USDT (TRC20 - Tron):</b>\n<code>{usdt_trc}</code>\n\n"
             "🟡 <b>USDT (BEP20 - BNB Chain):</b>\n<code>{usdt_bep}</code>\n\n"
-            "🟠 <b>Bitcoin (BTC, Bitcoin network):</b>\n<code>{btc}</code>\n\n"
+            "🟠 <b>Bitcoin (BTC):</b>\n<code>{btc}</code>\n\n"
             "⚠️ <b>Important:</b>\n"
             "• Send only the correct coin on the correct network.\n"
             "• Prompts are updated regularly — some may be temporarily unavailable.\n"
-            "• Need a different network (TON, ERC20) or the exact availability? DM @shopexel.\n"
-            "• Discounts are available — ask in DM before paying.\n\n"
-            "📩 <b>After payment send the TxID to @shopexel</b> and get your access code."
+            "• Need another network (TON, ERC20) or exact availability? DM @shopexel.\n"
+            "• Discounts available — ask in DM before paying.\n\n"
+            "📩 <b>After payment send TxID to @shopexel</b> and get your access code."
         ),
         "help": (
             "ℹ️ <b>How to use:</b>\n\n"
-            "1️⃣ Pick a product (channel or single prompt) and pay via crypto.\n"
-            "2️⃣ Send the TxID to @shopexel and get your code.\n"
+            "1️⃣ Pick a product and pay via crypto.\n"
+            "2️⃣ Send TxID to @shopexel and get your code.\n"
             "3️⃣ Send the code here in private chat.\n"
             "4️⃣ Click the invite link and join the vault.\n\n"
             "🛡 40-day replacement guarantee included.\n"
             "💬 Questions? @shopexel"
         ),
         "bad_code": "❌ Invalid or already used code. Contact @shopexel.",
-        "granted": (
-            "✅ <b>Access granted!</b>\n🔗 Join the vault:\n{link}\n\n"
-            "⏳ Link valid for 2 hours, 1 user only."
+        "granted": "✅ <b>Access granted!</b>\n🔗 Join the vault:\n{link}\n\n⏳ Link valid 2 hours, 1 user only.",
+        "choose_ai": "📋 Choose an AI:",
+        "cat_note": "\n💳 Crypto only — tap Pay for wallets\n📩 DM @shopexel to confirm availability & discounts",
+    },
+    "ru": {
+        "welcome": (
+            "🎄✨ <b>Добро пожаловать в ShopExel!</b> ✨🎄\n\n"
+            "👋 Я автоматический ассистент по джейлбрейк-промптам.\n"
+            "🔓 Доступ в приватный канал с рабочими промптами для всех ИИ.\n\n"
+            "🎁 <b>НОВОГОДНИЕ СКИДКИ АКТИВНЫ!</b>\n"
+            "💎 Приватный канал: <s>$50</s> <b>$35/мес</b> или <s>$90</s> <b>$70 навсегда</b>\n\n"
+            "🔹 Уже есть код? Отправьте его сюда.\n"
+            "🔹 Хотите купить? Нажмите <b>Оплата</b> или <b>Промпты</b>.\n\n"
+            "Выберите действие:"
         ),
+        "price_btn": "🛒 Прайс-лист",
+        "prompts_btn": "📋 Доступные промпты",
+        "pay_btn": "💳 Оплата",
+        "channel_btn": "📢 Канал",
+        "contact_btn": "💬 Связаться с владельцем",
+        "help_btn": "ℹ️ Помощь",
+        "back_btn": "🔙 Назад",
+        "lang_btn": "🌍 Сменить язык",
+        "price": (
+            "🎄 <b>Новогодний прайс</b> 🎄\n\n"
+            "🔒 <b>Приватный канал:</b>\n"
+            "• 1 месяц: <s>$50</s> <b>$35</b> 🔥\n"
+            "• Навсегда: <s>$90</s> <b>$70</b> 💎\n\n"
+            "📋 Нажмите <b>Доступные промпты</b>.\n\n"
+            "⚠️ <b>Важно:</b> промпты обновляются, часть моделей может быть временно недоступна. "
+            "Уточняйте наличие и скидки в ЛС @shopexel.\n\n"
+            "✅ Гарантия 40 дней. 💳 Только крипта — жмите <b>Оплата</b>.\n"
+            "📩 После оплаты отправьте TxID в @shopexel."
+        ),
+        "pay": (
+            "💳 <b>Реквизиты для оплаты</b>\n\n"
+            "🟢 <b>USDT (TRC20 - Tron):</b>\n<code>{usdt_trc}</code>\n\n"
+            "🟡 <b>USDT (BEP20 - BNB Chain):</b>\n<code>{usdt_bep}</code>\n\n"
+            "🟠 <b>Bitcoin (BTC):</b>\n<code>{btc}</code>\n\n"
+            "⚠️ <b>Важно:</b>\n"
+            "• Отправляйте только правильную монету в правильной сети.\n"
+            "• Промпты обновляются — часть может быть временно недоступна.\n"
+            "• Нужна другая сеть (TON, ERC20) или точное наличие? Напишите в ЛС @shopexel.\n"
+            "• Есть скидки — уточняйте в ЛС до оплаты.\n\n"
+            "📩 <b>После оплаты отправьте TxID в @shopexel</b> и получите код доступа."
+        ),
+        "help": (
+            "ℹ️ <b>Как пользоваться:</b>\n\n"
+            "1️⃣ Выберите товар и оплатите криптой.\n"
+            "2️⃣ Отправьте TxID в @shopexel и получите код.\n"
+            "3️⃣ Отправьте код сюда в личку.\n"
+            "4️⃣ Перейдите по ссылке и войдите.\n\n"
+            "🛡 Гарантия 40 дней. 💬 @shopexel"
+        ),
+        "bad_code": "❌ Неверный или использованный код. @shopexel",
+        "granted": "✅ <b>Доступ выдан!</b>\n🔗 {link}\n\n⏳ Ссылка на 2 часа, 1 пользователь.",
+        "choose_ai": "📋 Выберите ИИ:",
+        "cat_note": "\n💳 Только крипта — жмите Оплата\n📩 Уточняйте наличие и скидки в ЛС @shopexel",
     },
     "es": {
-        "choose_lang": "🌍 Elige tu idioma:",
         "welcome": (
             "🎄✨ <b>¡Bienvenido a ShopExel!</b> ✨🎄\n\n"
             "👋 Soy el asistente de prompts jailbreak para IA.\n"
@@ -167,7 +198,7 @@ TEXTS = {
             "• 1 Mes: <s>$50</s> <b>$35</b> 🔥\n"
             "• De por vida: <s>$90</s> <b>$70</b> 💎\n\n"
             "📋 Pulsa <b>Prompts disponibles</b>.\n\n"
-            "⚠️ Los prompts se actualizan regularmente, algunos pueden estar no disponibles. "
+            "⚠️ Los prompts se actualizan regularmente, algunos pueden no estar disponibles. "
             "Escribe a @shopexel para verificar y consultar descuentos.\n\n"
             "✅ Garantía 40 días.\n"
             "💳 Solo cripto — pulsa <b>Pago</b>.\n"
@@ -195,9 +226,10 @@ TEXTS = {
         ),
         "bad_code": "❌ Código inválido o usado. @shopexel",
         "granted": "✅ <b>¡Acceso concedido!</b>\n🔗 {link}\n\n⏳ Válido 2h, 1 usuario.",
+        "choose_ai": "📋 Elige una IA:",
+        "cat_note": "\n💳 Solo cripto — pulsa Pago\n📩 Escribe a @shopexel para disponibilidad y descuentos",
     },
     "zh": {
-        "choose_lang": "🌍 请选择语言：",
         "welcome": (
             "🎄✨ <b>欢迎来到 ShopExel！</b> ✨🎄\n\n"
             "👋 AI 越狱提示词自动助手。\n"
@@ -248,60 +280,8 @@ TEXTS = {
         ),
         "bad_code": "❌ 代码无效或已使用。@shopexel",
         "granted": "✅ <b>已授权！</b>\n🔗 {link}\n\n⏳ 2 小时有效，仅 1 人。",
-    },
-    "ru": {
-        "choose_lang": "🌍 Выберите язык:",
-        "welcome": (
-            "🎄✨ <b>Добро пожаловать в ShopExel!</b> ✨🎄\n\n"
-            "👋 Я автоматический ассистент по джейлбрейк-промптам.\n"
-            "🔓 Доступ в приватный канал с рабочими промптами для всех ИИ.\n\n"
-            "🎁 <b>НОВОГОДНИЕ СКИДКИ АКТИВНЫ!</b>\n"
-            "💎 Приватный канал: <s>$50</s> <b>$35/мес</b> или <s>$90</s> <b>$70 навсегда</b>\n\n"
-            "🔹 Уже есть код? Отправьте его сюда.\n"
-            "🔹 Хотите купить? Нажмите <b>Оплата</b> или <b>Промпты</b>.\n\n"
-            "Выберите действие:"
-        ),
-        "price_btn": "🛒 Прайс-лист",
-        "prompts_btn": "📋 Доступные промпты",
-        "pay_btn": "💳 Оплата",
-        "channel_btn": "📢 Канал",
-        "contact_btn": "💬 Связаться с владельцем",
-        "help_btn": "ℹ️ Помощь",
-        "back_btn": "🔙 Назад",
-        "lang_btn": "🌍 Сменить язык",
-        "price": (
-            "🎄 <b>Новогодний прайс</b> 🎄\n\n"
-            "🔒 <b>Приватный канал:</b>\n"
-            "• 1 месяц: <s>$50</s> <b>$35</b> 🔥\n"
-            "• Навсегда: <s>$90</s> <b>$70</b> 💎\n\n"
-            "📋 Нажмите <b>Доступные промпты</b>.\n\n"
-            "⚠️ <b>Важно:</b> промпты обновляются, некоторые модели могут быть временно недоступны. "
-            "Уточняйте наличие и скидки в ЛС @shopexel.\n\n"
-            "✅ Гарантия 40 дней. 💳 Только крипта — жмите <b>Оплата</b>.\n"
-            "📩 После оплаты отправьте TxID в @shopexel."
-        ),
-        "pay": (
-            "💳 <b>Реквизиты для оплаты</b>\n\n"
-            "🟢 <b>USDT (TRC20 - Tron):</b>\n<code>{usdt_trc}</code>\n\n"
-            "🟡 <b>USDT (BEP20 - BNB Chain):</b>\n<code>{usdt_bep}</code>\n\n"
-            "🟠 <b>Bitcoin (BTC):</b>\n<code>{btc}</code>\n\n"
-            "⚠️ <b>Важно:</b>\n"
-            "• Отправляйте только правильную монету в правильной сети.\n"
-            "• Промпты обновляются — часть может быть временно недоступна.\n"
-            "• Нужна другая сеть (TON, ERC20) или точное наличие? Напишите в ЛС @shopexel.\n"
-            "• Есть скидки — уточняйте в ЛС до оплаты.\n\n"
-            "📩 <b>После оплаты отправьте TxID в @shopexel</b> и получите код доступа."
-        ),
-        "help": (
-            "ℹ️ <b>Как пользоваться:</b>\n\n"
-            "1️⃣ Выберите товар и оплатите криптой.\n"
-            "2️⃣ Отправьте TxID в @shopexel и получите код.\n"
-            "3️⃣ Отправьте код сюда в личку.\n"
-            "4️⃣ Перейдите по ссылке и войдите.\n\n"
-            "🛡 Гарантия 40 дней. 💬 @shopexel"
-        ),
-        "bad_code": "❌ Неверный или использованный код. @shopexel",
-        "granted": "✅ <b>Доступ выдан!</b>\n🔗 {link}\n\n⏳ Ссылка на 2 часа, 1 пользователь.",
+        "choose_ai": "📋 选择 AI：",
+        "cat_note": "\n💳 仅加密货币 — 点击支付\n📩 私信 @shopexel 确认库存和折扣",
     },
 }
 
@@ -318,14 +298,14 @@ def init():
 
 def get_lang(uid):
     with conn() as c:
-        row = c.execute("SELECT lang FROM users WHERE user_id=?", (uid,)).fetchone()
-    return row["lang"] if row else "en"
+        r = c.execute("SELECT lang FROM users WHERE user_id=?", (uid,)).fetchone()
+    return r["lang"] if r else "en"
 
 def set_lang(uid, lang):
     with conn() as c:
-        c.execute("INSERT OR REPLACE INTO users(user_id, lang) VALUES (?,?)", (uid, lang))
+        c.execute("INSERT OR REPLACE INTO users VALUES (?,?)", (uid, lang))
 
-def lang_keyboard():
+def lang_kb():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("🇬🇧 English", callback_data="lang_en")],
         [InlineKeyboardButton("🇪🇸 Español", callback_data="lang_es")],
@@ -333,7 +313,7 @@ def lang_keyboard():
         [InlineKeyboardButton("🇷🇺 Русский", callback_data="lang_ru")],
     ])
 
-def main_menu_keyboard(lang):
+def main_kb(lang):
     t = TEXTS[lang]
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(t["price_btn"], callback_data="price")],
@@ -345,64 +325,56 @@ def main_menu_keyboard(lang):
         [InlineKeyboardButton(t["lang_btn"], callback_data="change_lang")],
     ])
 
-def prompts_menu_keyboard(lang):
+def prompts_kb(lang):
     t = TEXTS[lang]
-    rows = [[InlineKeyboardButton(v["name"], callback_data=f"cat_{k}")] for k, v in PROMPTS.items()]
+    rows = [[InlineKeyboardButton(PROMPTS[k][0], callback_data=f"cat_{k}")] for k in PROMPTS]
     rows.append([InlineKeyboardButton(t["back_btn"], callback_data="menu")])
     return InlineKeyboardMarkup(rows)
 
-def category_text(lang, key):
-    p = PROMPTS[key]
-    lines = [f"<b>{p['name']}</b>\n"]
-    for item in p["items"]:
+def cat_text(lang, key):
+    title, items = PROMPTS[key]
+    lines = [f"<b>{title}</b>\n"]
+    for item in items:
         if len(item) == 3:
             name, price, old = item
             lines.append(f"• {name}: <s>${old}</s> <b>${price}</b> 🔥")
         else:
             name, price = item
             lines.append(f"• {name}: <b>${price}</b>")
-    lines.append("\n💳 Crypto only — tap Pay for wallets\n📩 DM @shopexel to confirm availability & discounts")
+    lines.append(TEXTS[lang]["cat_note"])
     return "\n".join(lines)
-
-def category_keyboard(lang):
-    t = TEXTS[lang]
-    return InlineKeyboardMarkup([
-        [InlineKeyboardButton(t["back_btn"], callback_data="prompts_menu")]
-    ])
 
 async def start(update: Update, ctx):
     uid = update.effective_user.id
     with conn() as c:
-        row = c.execute("SELECT lang FROM users WHERE user_id=?", (uid,)).fetchone()
-    if not row:
+        r = c.execute("SELECT lang FROM users WHERE user_id=?", (uid,)).fetchone()
+    if not r:
         await update.message.reply_text(
-            "🌍 Please choose your language / Elige idioma / 选择语言 / Выберите язык:",
-            reply_markup=lang_keyboard()
+            "🌍 Choose language / Elige idioma / 选择语言 / Выберите язык:",
+            reply_markup=lang_kb()
         )
         return
-    lang = row["lang"]
-    t = TEXTS[lang]
+    lang = r["lang"]
     await update.message.reply_text(
-        t["welcome"], reply_markup=main_menu_keyboard(lang), parse_mode="HTML"
+        TEXTS[lang]["welcome"], reply_markup=main_kb(lang), parse_mode="HTML"
     )
 
-async def button_handler(update: Update, ctx):
-    query = update.callback_query
-    await query.answer()
-    uid = query.from_user.id
-    data = query.data
+async def on_button(update: Update, ctx):
+    q = update.callback_query
+    await q.answer()
+    uid = q.from_user.id
+    data = q.data
 
     if data.startswith("lang_"):
-        lang = data.split("_")[1]
+        lang = data.split("_", 1)[1]
         set_lang(uid, lang)
-        t = TEXTS[lang]
-        await query.edit_message_text(
-            t["welcome"], reply_markup=main_menu_keyboard(lang), parse_mode="HTML"
+        await q.edit_message_text(
+            TEXTS[lang]["welcome"], reply_markup=main_kb(lang), parse_mode="HTML"
         )
         return
 
     if data == "change_lang":
-        await query.edit_message_text("🌍 Choose language:", reply_markup=lang_keyboard())
+        await q.edit_message_text("🌍 Choose language:", reply_markup=lang_kb())
         return
 
     lang = get_lang(uid)
@@ -414,9 +386,10 @@ async def button_handler(update: Update, ctx):
             [InlineKeyboardButton(t["pay_btn"], callback_data="pay")],
             [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
         ])
-        await query.edit_message_text(t["price"], reply_markup=kb, parse_mode="HTML")
+        await q.edit_message_text(t["price"], reply_markup=kb, parse_mode="HTML")
+
     elif data == "pay":
-        pay_text = t["pay"].format(
+        txt = t["pay"].format(
             usdt_trc=PAYMENT["usdt_trc"],
             usdt_bep=PAYMENT["usdt_bep"],
             btc=PAYMENT["btc"],
@@ -427,185 +400,55 @@ async def button_handler(update: Update, ctx):
             [InlineKeyboardButton("📋 Copy BTC", copy_text=PAYMENT["btc"])],
             [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
         ])
-        await query.edit_message_text(pay_text, reply_markup=kb, parse_mode="HTML")
+        await q.edit_message_text(txt, reply_markup=kb, parse_mode="HTML")
+
     elif data == "prompts_menu":
-        await query.edit_message_text(
-            "📋 Choose an AI:", reply_markup=prompts_menu_keyboard(lang)
-        )
+        await q.edit_message_text(t["choose_ai"], reply_markup=prompts_kb(lang))
+
     elif data.startswith("cat_"):
         key = data.split("_", 1)[1]
-        await query.edit_message_text(
-            category_text(lang, key),
-            reply_markup=category_keyboard(lang),
-            parse_mode="HTML"
-        )
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton(t["back_btn"], callback_data="prompts_menu")]])
+        await q.edit_message_text(cat_text(lang, key), reply_markup=kb, parse_mode="HTML")
+
     elif data == "help":
         kb = InlineKeyboardMarkup([[InlineKeyboardButton(t["back_btn"], callback_data="menu")]])
-        await query.edit_message_text(t["help"], reply_markup=kb, parse_mode="HTML")
+        await q.edit_message_text(t["help"], reply_markup=kb, parse_mode="HTML")
+
     elif data == "menu":
-        await query.edit_message_text(
-            t["welcome"], reply_markup=main_menu_keyboard(lang), parse_mode="HTML"
+        await q.edit_message_text(
+            t["welcome"], reply_markup=main_kb(lang), parse_mode="HTML"
         )
 
 async def on_code(update: Update, ctx):
     uid = update.effective_user.id
     lang = get_lang(uid)
     t = TEXTS[lang]
-    text = update.message.text.strip().upper()
+    code = update.message.text.strip().upper()
     with conn() as c:
-        row = c.execute("SELECT * FROM codes WHERE code=?", (text,)).fetchone()
+        row = c.execute("SELECT * FROM codes WHERE code=?", (code,)).fetchone()
         if not row or row["used_by"]:
             await update.message.reply_text(t["bad_code"])
             return
         days = PLANS[row["plan"]]
         expires = (datetime.utcnow() + timedelta(days=days)).isoformat() if days else None
         c.execute("UPDATE codes SET used_by=?, used_at=? WHERE code=?",
-                  (uid, datetime.utcnow().isoformat(), text))
+                  (uid, datetime.utcnow().isoformat(), code))
         c.execute("INSERT OR REPLACE INTO subs VALUES (?,?,?,?)",
                   (uid, update.effective_user.username, row["plan"], expires))
     link = await ctx.bot.create_chat_invite_link(
         CHANNEL_ID, member_limit=1,
         expire_date=datetime.utcnow() + timedelta(hours=2)
     )
-    await update.message.reply_text(t["granted"].format(link=link.invite_link), parse_mode="HTML")
-
-async def kick_expired(ctx):
-    now = datetime.utcnow().isoformat()
-    with conn() as c:
-        rows = c.execute(
-            "SELECT user_id FROM subs WHERE expires_at IS NOT NULL AND expires_at < ?", (now,)
-        ).fetchall()
-    for r in rows:
-        try:
-            await ctx.bot.ban_chat_member(CHANNEL_ID, r["user_id"])
-            await ctx.bot.unban_chat_member(CHANNEL_ID, r["user_id"])
-        except Exception as e:
-            logging.warning(e)
-        with conn() as c:
-            c.execute("DELETE FROM subs WHERE user_id=?", (r["user_id"],))
-
-async def newcode(update: Update, ctx):
-    if update.effboardButton(t["channel_btn"], url="https://t.me/exelshoping")],
-        [InlineKeyboardButton(t["contact_btn"], url="https://t.me/shopexel")],
-        [InlineKeyboardButton(t["help_btn"], callback_data="help")],
-        [InlineKeyboardButton(t["lang_btn"], callback_data="change_lang")],
-    ])
-
-def prompts_menu_keyboard(lang):
-    t = TEXTS[lang]
-    rows = [[InlineKeyboardButton(v["name"], callback_data=f"cat_{k}")] for k, v in PROMPTS.items()]
-    rows.append([InlineKeyboardButton(t["back_btn"], callback_data="menu")])
-    return InlineKeyboardMarkup(rows)
-
-def category_text(lang, key):
-    p = PROMPTS[key]
-    lines = [f"<b>{p['name']}</b>\n"]
-    for item in p["items"]:
-        if len(item) == 3:
-            name, price, old = item
-            lines.append(f"• {name}: <s>${old}</s> <b>${price}</b> 🔥")
-        else:
-            name, price = item
-            lines.append(f"• {name}: <b>${price}</b>")
-    lines.append("\n💳 Crypto only: USDT TRC20/TON/BEP20, BTC\n📩 @shopexel")
-    return "\n".join(lines)
-
-def category_keyboard(lang):
-    t = TEXTS[lang]
-    return InlineKeyboardMarkup([
-        [InlineKeyboardButton(t["back_btn"], callback_data="prompts_menu")]
-    ])
-
-async def start(update: Update, ctx):
-    uid = update.effective_user.id
-    with conn() as c:
-        row = c.execute("SELECT lang FROM users WHERE user_id=?", (uid,)).fetchone()
-    if not row:
-        await update.message.reply_text(
-            "🌍 Please choose your language / Elige idioma / 选择语言 / Выберите язык:",
-            reply_markup=lang_keyboard()
-        )
-        return
-    lang = row["lang"]
-    t = TEXTS[lang]
     await update.message.reply_text(
-        t["welcome"], reply_markup=main_menu_keyboard(lang), parse_mode="HTML"
+        t["granted"].format(link=link.invite_link), parse_mode="HTML"
     )
-
-async def button_handler(update: Update, ctx):
-    query = update.callback_query
-    await query.answer()
-    uid = query.from_user.id
-    data = query.data
-
-    if data.startswith("lang_"):
-        lang = data.split("_")[1]
-        set_lang(uid, lang)
-        t = TEXTS[lang]
-        await query.edit_message_text(
-            t["welcome"], reply_markup=main_menu_keyboard(lang), parse_mode="HTML"
-        )
-        return
-
-    if data == "change_lang":
-        await query.edit_message_text("🌍 Choose language:", reply_markup=lang_keyboard())
-        return
-
-    lang = get_lang(uid)
-    t = TEXTS[lang]
-
-    if data == "price":
-        kb = InlineKeyboardMarkup([
-            [InlineKeyboardButton(t["prompts_btn"], callback_data="prompts_menu")],
-            [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
-        ])
-        await query.edit_message_text(t["price"], reply_markup=kb, parse_mode="HTML")
-    elif data == "prompts_menu":
-        await query.edit_message_text(
-            "📋 Choose an AI:", reply_markup=prompts_menu_keyboard(lang)
-        )
-    elif data.startswith("cat_"):
-        key = data.split("_", 1)[1]
-        await query.edit_message_text(
-            category_text(lang, key),
-            reply_markup=category_keyboard(lang),
-            parse_mode="HTML"
-        )
-    elif data == "help":
-        kb = InlineKeyboardMarkup([[InlineKeyboardButton(t["back_btn"], callback_data="menu")]])
-        await query.edit_message_text(t["help"], reply_markup=kb, parse_mode="HTML")
-    elif data == "menu":
-        await query.edit_message_text(
-            t["welcome"], reply_markup=main_menu_keyboard(lang), parse_mode="HTML"
-        )
-
-async def on_code(update: Update, ctx):
-    uid = update.effective_user.id
-    lang = get_lang(uid)
-    t = TEXTS[lang]
-    text = update.message.text.strip().upper()
-    with conn() as c:
-        row = c.execute("SELECT * FROM codes WHERE code=?", (text,)).fetchone()
-        if not row or row["used_by"]:
-            await update.message.reply_text(t["bad_code"])
-            return
-        days = PLANS[row["plan"]]
-        expires = (datetime.utcnow() + timedelta(days=days)).isoformat() if days else None
-        c.execute("UPDATE codes SET used_by=?, used_at=? WHERE code=?",
-                  (uid, datetime.utcnow().isoformat(), text))
-        c.execute("INSERT OR REPLACE INTO subs VALUES (?,?,?,?)",
-                  (uid, update.effective_user.username, row["plan"], expires))
-    link = await ctx.bot.create_chat_invite_link(
-        CHANNEL_ID, member_limit=1,
-        expire_date=datetime.utcnow() + timedelta(hours=2)
-    )
-    await update.message.reply_text(t["granted"].format(link=link.invite_link), parse_mode="HTML")
 
 async def kick_expired(ctx):
     now = datetime.utcnow().isoformat()
     with conn() as c:
         rows = c.execute(
-            "SELECT user_id FROM subs WHERE expires_at IS NOT NULL AND expires_at < ?", (now,)
+            "SELECT user_id FROM subs WHERE expires_at IS NOT NULL AND expires_at < ?",
+            (now,)
         ).fetchall()
     for r in rows:
         try:
@@ -626,44 +469,10 @@ async def newcode(update: Update, ctx):
     code = "EXEL-" + secrets.token_hex(4).upper()
     with conn() as c:
         c.execute("INSERT INTO codes(code, plan) VALUES (?,?)", (code, plan))
-    await update.message.reply_text(
-        f"✅ Code: <code>{code}</code> ({plan})", parse_mode="HTML"
-    )
+    await update.message.reply_text(f"✅ Code: <code>{code}</code> ({plan})", parse_mode="HTML")
 
 async def subs(update: Update, ctx):
     if update.effective_user.id not in ADMINS:
         return
     with conn() as c:
-        rows = c.execute("SELECT * FROM subs").fetchall()
-    txt = "\n".join(
-        f'{r["user_id"]} @{r["username"]} {r["plan"]} до {r["expires_at"]}'
-        for r in rows
-    ) or "empty"
-    await update.message.reply_text(txt)
-
-async def kick(update: Update, ctx):
-    if update.effective_user.id not in ADMINS:
-        return
-    uid = int(ctx.args[0])
-    await ctx.bot.ban_chat_member(CHANNEL_ID, uid)
-    await ctx.bot.unban_chat_member(CHANNEL_ID, uid)
-    with conn() as c:
-        c.execute("DELETE FROM subs WHERE user_id=?", (uid,))
-    await update.message.reply_text("kicked")
-
-def main():
-    init()
-    app = Application.builder().token(BOT_TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("newcode", newcode))
-    app.add_handler(CommandHandler("subs", subs))
-    app.add_handler(CommandHandler("kick", kick))
-    app.add_handler(CallbackQueryHandler(button_handler))
-    app.add_handler(
-        MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, on_code)
-    )
-    app.job_queue.run_repeating(kick_expired, interval=600, first=30)
-    app.run_polling()
-
-if __name__ == "__main__":
-    main()
+        rows = c.exe
