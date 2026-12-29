@@ -1,8 +1,8 @@
 import os, sqlite3, secrets, logging
 from datetime import datetime, timedelta
-from telegram import Update
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (Application, CommandHandler, MessageHandler,
-                          ContextTypes, filters)
+                          CallbackQueryHandler, ContextTypes, filters)
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL_ID = int(os.getenv("CHANNEL_ID"))
@@ -20,7 +20,44 @@ def init():
         c.execute("CREATE TABLE IF NOT EXISTS subs(user_id INTEGER PRIMARY KEY, username TEXT, plan TEXT, expires_at TEXT)")
 
 async def start(update: Update, ctx):
-    await update.message.reply_text("Send your access code to enter the vault.")
+    text = (
+        "👋 Welcome to ExelShop!\n\n"
+        "I'm the automated assistant for AI jailbreak prompts.\n"
+        "Here you can get access to a private vault with working prompts for all popular AIs.\n\n"
+        "🔹 Already have a code? Just send it here.\n"
+        "🔹 Want to buy? Check the price list below.\n\n"
+        "Choose an option:"
+    )
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton("🛒 Price list", callback_data="price")],
+        [InlineKeyboardButton("📢 Channel", url="https://t.me/exelprice")],
+        [InlineKeyboardButton("💬 Contact owner", url="https://t.me/shopexel")],
+        [InlineKeyboardButton("ℹ️ Help", callback_data="help")]
+    ])
+    await update.message.reply_text(text, reply_markup=keyboard)
+
+async def button_handler(update: Update, ctx):
+    query = update.callback_query
+    await query.answer()
+    if query.data == "price":
+        price_text = (
+            "💎 Price list:\n\n"
+            "• Private channel (all AI prompts) — $30/month or $65 lifetime\n"
+            "• Single prompt — $15–$40 depending on model\n\n"
+            "Payment: crypto only (USDT TRC20/TON/BEP20, BTC).\n"
+            "After payment, send TxID to @shopexel and get your access code."
+        )
+        await query.edit_message_text(price_text)
+    elif query.data == "help":
+        help_text = (
+            "ℹ️ How to use:\n"
+            "1. Pay for access (contact @shopexel).\n"
+            "2. Get your access code.\n"
+            "3. Send the code here.\n"
+            "4. Click the invite link and join the vault.\n\n"
+            "If you have any issues, contact @shopexel."
+        )
+        await query.edit_message_text(help_text)
 
 async def on_code(update: Update, ctx):
     text = update.message.text.strip().upper()
@@ -38,7 +75,7 @@ async def on_code(update: Update, ctx):
     link = await ctx.bot.create_chat_invite_link(
         CHANNEL_ID, member_limit=1,
         expire_date=datetime.utcnow() + timedelta(hours=2))
-    await update.message.reply_text(f"Join the vault:\n{link.invite_link}")
+    await update.message.reply_text(f"✅ Access granted!\nJoin the vault:\n{link.invite_link}")
 
 async def kick_expired(ctx):
     now = datetime.utcnow().isoformat()
@@ -85,6 +122,7 @@ def main():
     app.add_handler(CommandHandler("newcode", newcode))
     app.add_handler(CommandHandler("subs", subs))
     app.add_handler(CommandHandler("kick", kick))
+    app.add_handler(CallbackQueryHandler(button_handler))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_code))
     app.job_queue.run_repeating(kick_expired, interval=600, first=30)
     app.run_polling()
