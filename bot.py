@@ -387,30 +387,25 @@ async def on_button(update: Update, ctx):
             [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
         ])
         await q.edit_message_text(t["price"], reply_markup=kb, parse_mode="HTML")
-
     elif data == "pay":
-    txt = t["pay"].format(
-        usdt_trc=PAYMENT["usdt_trc"],
-        usdt_bep=PAYMENT["usdt_bep"],
-        btc=PAYMENT["btc"],
-    )
-    kb = InlineKeyboardMarkup([
-        [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
-    ])
-    await q.edit_message_text(txt, reply_markup=kb, parse_mode="HTML")
-  
+        txt = t["pay"].format(
+            usdt_trc=PAYMENT["usdt_trc"],
+            usdt_bep=PAYMENT["usdt_bep"],
+            btc=PAYMENT["btc"],
+        )
+        kb = InlineKeyboardMarkup([
+            [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
+        ])
+        await q.edit_message_text(txt, reply_markup=kb, parse_mode="HTML")
     elif data == "prompts_menu":
         await q.edit_message_text(t["choose_ai"], reply_markup=prompts_kb(lang))
-
     elif data.startswith("cat_"):
         key = data.split("_", 1)[1]
         kb = InlineKeyboardMarkup([[InlineKeyboardButton(t["back_btn"], callback_data="prompts_menu")]])
         await q.edit_message_text(cat_text(lang, key), reply_markup=kb, parse_mode="HTML")
-
     elif data == "help":
         kb = InlineKeyboardMarkup([[InlineKeyboardButton(t["back_btn"], callback_data="menu")]])
         await q.edit_message_text(t["help"], reply_markup=kb, parse_mode="HTML")
-
     elif data == "menu":
         await q.edit_message_text(
             t["welcome"], reply_markup=main_kb(lang), parse_mode="HTML"
@@ -480,28 +475,4 @@ async def subs(update: Update, ctx):
     await update.message.reply_text(txt)
 
 async def kick(update: Update, ctx):
-    if update.effective_user.id not in ADMINS:
-        return
-    uid = int(ctx.args[0])
-    await ctx.bot.ban_chat_member(CHANNEL_ID, uid)
-    await ctx.bot.unban_chat_member(CHANNEL_ID, uid)
-    with conn() as c:
-        c.execute("DELETE FROM subs WHERE user_id=?", (uid,))
-    await update.message.reply_text("kicked")
-
-def main():
-    init()
-    app = Application.builder().token(BOT_TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("newcode", newcode))
-    app.add_handler(CommandHandler("subs", subs))
-    app.add_handler(CommandHandler("kick", kick))
-    app.add_handler(CallbackQueryHandler(on_button))
-    app.add_handler(
-        MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, on_code)
-    )
-    app.job_queue.run_repeating(kick_expired, interval=600, first=30)
-    app.run_polling()
-
-if __name__ == "__main__":
-    main()
+    
