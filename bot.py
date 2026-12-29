@@ -387,17 +387,16 @@ async def on_button(update: Update, ctx):
             [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
         ])
         await q.edit_message_text(t["price"], reply_markup=kb, parse_mode="HTML")
-    elif data == "pay":
-        txt = t["pay"].format(
-            usdt_trc=PAYMENT["usdt_trc"],
-            usdt_bep=PAYMENT["usdt_bep"],
-            btc=PAYMENT["btc"],
-        )
-        kb = InlineKeyboardMarkup([
-            [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
-        ])
-        await q.edit_message_text(txt, reply_markup=kb, parse_mode="HTML")
-    elif data == "prompts_menu":
+    if data == "pay":
+    txt = t["pay"].format(
+        usdt_trc=PAYMENT["usdt_trc"],
+        usdt_bep=PAYMENT["usdt_bep"],
+        btc=PAYMENT["btc"],
+    )
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
+    ])
+    await q.edit_message_text(txt, reply_markup=kb, parse_mode="HTML")
         await q.edit_message_text(t["choose_ai"], reply_markup=prompts_kb(lang))
     elif data.startswith("cat_"):
         key = data.split("_", 1)[1]
