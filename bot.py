@@ -475,4 +475,36 @@ async def subs(update: Update, ctx):
     if update.effective_user.id not in ADMINS:
         return
     with conn() as c:
-        rows = c.exe
+        rows = c.execute("SELECT * FROM subs").fetchall()
+    txt = "\n".join(
+        f'{r["user_id"]} @{r["username"]} {r["plan"]} until {r["expires_at"]}'
+        for r in rows
+    ) or "empty"
+    await update.message.reply_text(txt)
+
+async def kick(update: Update, ctx):
+    if update.effective_user.id not in ADMINS:
+        return
+    uid = int(ctx.args[0])
+    await ctx.bot.ban_chat_member(CHANNEL_ID, uid)
+    await ctx.bot.unban_chat_member(CHANNEL_ID, uid)
+    with conn() as c:
+        c.execute("DELETE FROM subs WHERE user_id=?", (uid,))
+    await update.message.reply_text("kicked")
+
+def main():
+    init()
+    app = Application.builder().token(BOT_TOKEN).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("newcode", newcode))
+    app.add_handler(CommandHandler("subs", subs))
+    app.add_handler(CommandHandler("kick", kick))
+    app.add_handler(CallbackQueryHandler(on_button))
+    app.add_handler(
+        MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, on_code)
+    )
+    app.job_queue.run_repeating(kick_expired, interval=600, first=30)
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()
