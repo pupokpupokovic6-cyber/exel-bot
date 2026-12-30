@@ -1,8 +1,14 @@
-import os, sqlite3, secrets, logging
+import os
+import sqlite3
+import secrets
+import logging
+import asyncio
 from datetime import datetime, timedelta
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import (Application, CommandHandler, MessageHandler,
-                          CallbackQueryHandler, ContextTypes, filters)
+from telegram.ext import (
+    Application, CommandHandler, MessageHandler,
+    CallbackQueryHandler, ContextTypes, filters,
+)
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL_ID = int(os.getenv("CHANNEL_ID"))
@@ -285,25 +291,69 @@ TEXTS = {
     },
 }
 
+
 def conn():
     c = sqlite3.connect(DB)
     c.row_factory = sqlite3.Row
     return c
 
+
 def init():
     with conn() as c:
-        c.execute("CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY, plan TEXT, used_by INTEGER, used_at TEXT)")
-        c.execute("CREATE TABLE IF NOT EXISTS subs(user_id INTEGER PRIMARY KEY, username TEXT, plan TEXT, expires_at TEXT)")
-        c.execute("CREATE TABLE IF NOT EXISTS users(user_id INTEGER PRIMARY KEY, lang TEXT)")
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS codes("
+            "code TEXT PRIMARY KEY, plan TEXT, used_by INTEGER, used_at TEXT)"
+        )
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS subs("
+            "user_id INTEGER PRIMARY KEY, username TEXT, plan TEXT, expires_at TEXT)"
+        )
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS users("
+            "user_id INTEGER PRIMARY KEY, lang TEXT, username TEXT, first_name TEXT, started_at TEXT)"
+        )
+        try:
+            c.execute("ALTER TABLE users ADD COLUMN username TEXT")
+        except Exception:
+            pass
+        try:
+            c.execute("ALTER TABLE users ADD COLUMN first_name TEXT")
+        except Exception:
+            pass
+        try:
+            c.execute("ALTER TABLE users ADD COLUMN started_at TEXT")
+        except Exception:
+            pass
+
+
+def register_user(user):
+    uid = user.id
+    uname = user.username or ""
+    fname = user.first_name or ""
+    with conn() as c:
+        row = c.execute("SELECT user_id FROM users WHERE user_id=?", (uid,)).fetchone()
+        if row:
+            c.execute(
+                "UPDATE users SET username=?, first_name=? WHERE user_id=?",
+                (uname, fname, uid),
+            )
+        else:
+            c.execute(
+                "INSERT INTO users(user_id, lang, username, first_name, started_at) VALUES (?,?,?,?,?)",
+                (uid, None, uname, fname, datetime.utcnow().isoformat()),
+            )
+
 
 def get_lang(uid):
     with conn() as c:
         r = c.execute("SELECT lang FROM users WHERE user_id=?", (uid,)).fetchone()
-    return r["lang"] if r else "en"
+    return r["lang"] if r and r["lang"] else "en"
+
 
 def set_lang(uid, lang):
     with conn() as c:
-        c.execute("INSERT OR REPLACE INTO users VALUES (?,?)", (uid, lang))
+        c.execute("UPDATE users SET lang=? WHERE user_id=?", (lang, uid))
+
 
 def lang_kb():
     return InlineKeyboardMarkup([
@@ -312,6 +362,7 @@ def lang_kb():
         [InlineKeyboardButton("🇨🇳 中文", callback_data="lang_zh")],
         [InlineKeyboardButton("🇷🇺 Русский", callback_data="lang_ru")],
     ])
+
 
 def main_kb(lang):
     t = TEXTS[lang]
@@ -325,11 +376,13 @@ def main_kb(lang):
         [InlineKeyboardButton(t["lang_btn"], callback_data="change_lang")],
     ])
 
+
 def prompts_kb(lang):
     t = TEXTS[lang]
     rows = [[InlineKeyboardButton(PROMPTS[k][0], callback_data=f"cat_{k}")] for k in PROMPTS]
     rows.append([InlineKeyboardButton(t["back_btn"], callback_data="menu")])
     return InlineKeyboardMarkup(rows)
+
 
 def cat_text(lang, key):
     title, items = PROMPTS[key]
@@ -344,20 +397,24 @@ def cat_text(lang, key):
     lines.append(TEXTS[lang]["cat_note"])
     return "\n".join(lines)
 
+
 async def start(update: Update, ctx):
+    register_user(update.effective_user)
     uid = update.effective_user.id
-    with conn() as c:
-        r = c.execute("SELECT lang FROM users WHERE user_id=?", (uid,)).fetchone()
-    if not r:
-        await update.message.reply_text(
-            "🌍 Choose language / Elige idioma / 选择语言 / Выберите язык:",
-            reply_markup=lang_kb()
-        )
-        return
-    lang = r["lang"]
+    lang = get_lang(uid)
+    if lang == "en":
+        with conn() as c:
+            r = c.execute("SELECT lang FROM users WHERE user_id=?", (uid,)).fetchone()
+        if not r or not r["lang"]:
+            await update.message.reply_text(
+                "🌍 Choose language / Elige idioma / 选择语言 / Выберите язык:",
+                reply_markup=lang_kb(),
+            )
+            return
     await update.message.reply_text(
         TEXTS[lang]["welcome"], reply_markup=main_kb(lang), parse_mode="HTML"
     )
+
 
 async def on_button(update: Update, ctx):
     q = update.callback_query
@@ -410,8 +467,17 @@ async def on_button(update: Update, ctx):
         await q.edit_message_text(
             t["welcome"], reply_markup=main_kb(lang), parse_mode="HTML"
         )
+    elif data.startswith("delcode_"):
+        if uid not in ADMINS:
+            return
+        code = data.split("_", 1)[1]
+        with conn() as c:
+            c.execute("DELETE FROM codes WHERE code=?", (code,))
+        await q.edit_message_text("🗑 Code deleted: " + code)
+
 
 async def on_code(update: Update, ctx):
+    register_user(update.effective_user)
     uid = update.effective_user.id
     lang = get_lang(uid)
     t = TEXTS[lang]
@@ -435,6 +501,7 @@ async def on_code(update: Update, ctx):
         t["granted"].format(link=link.invite_link), parse_mode="HTML"
     )
 
+
 async def kick_expired(ctx):
     now = datetime.utcnow().isoformat()
     with conn() as c:
@@ -451,6 +518,7 @@ async def kick_expired(ctx):
         with conn() as c:
             c.execute("DELETE FROM subs WHERE user_id=?", (r["user_id"],))
 
+
 async def newcode(update: Update, ctx):
     if update.effective_user.id not in ADMINS:
         return
@@ -463,6 +531,7 @@ async def newcode(update: Update, ctx):
         c.execute("INSERT INTO codes(code, plan) VALUES (?,?)", (code, plan))
     await update.message.reply_text(f"✅ Code: <code>{code}</code> ({plan})", parse_mode="HTML")
 
+
 async def subs(update: Update, ctx):
     if update.effective_user.id not in ADMINS:
         return
@@ -474,6 +543,7 @@ async def subs(update: Update, ctx):
     ) or "empty"
     await update.message.reply_text(txt)
 
+
 async def kick(update: Update, ctx):
     if update.effective_user.id not in ADMINS:
         return
@@ -484,6 +554,95 @@ async def kick(update: Update, ctx):
         c.execute("DELETE FROM subs WHERE user_id=?", (uid,))
     await update.message.reply_text("kicked")
 
+
+async def stats(update: Update, ctx):
+    if update.effective_user.id not in ADMINS:
+        return
+    with conn() as c:
+        total_users = c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        total_codes = c.execute("SELECT COUNT(*) FROM codes").fetchone()[0]
+        used_codes = c.execute("SELECT COUNT(*) FROM codes WHERE used_by IS NOT NULL").fetchone()[0]
+        active_subs = c.execute("SELECT COUNT(*) FROM subs").fetchone()[0]
+    await update.message.reply_text(
+        f"📊 <b>Bot stats</b>\n\n"
+        f"👥 Users ever launched: <b>{total_users}</b>\n"
+        f"🎟 Codes total: <b>{total_codes}</b>\n"
+        f"✅ Codes used: <b>{used_codes}</b>\n"
+        f"🔓 Codes unused: <b>{total_codes - used_codes}</b>\n"
+        f"📅 Active subs: <b>{active_subs}</b>",
+        parse_mode="HTML"
+    )
+
+
+async def codes_cmd(update: Update, ctx):
+    if update.effective_user.id not in ADMINS:
+        return
+    with conn() as c:
+        rows = c.execute("SELECT * FROM codes ORDER BY rowid DESC LIMIT 20").fetchall()
+    if not rows:
+        await update.message.reply_text("No codes yet.")
+        return
+    lines = ["🎟 <b>Last 20 codes:</b>\n"]
+    kb_rows = []
+    for r in rows:
+        status = f"used by {r['used_by']} at {r['used_at']}" if r["used_by"] else "unused"
+        lines.append(f"<code>{r['code']}</code> ({r['plan']}) — {status}")
+        kb_rows.append([InlineKeyboardButton(f"🗑 {r['code']}", callback_data=f"delcode_{r['code']}")])
+    kb = InlineKeyboardMarkup(kb_rows)
+    await update.message.reply_text("\n".join(lines), reply_markup=kb, parse_mode="HTML")
+
+
+async def broadcast(update: Update, ctx):
+    if update.effective_user.id not in ADMINS:
+        return
+    if not update.message.reply_to_message:
+        await update.message.reply_text("Reply to a message with /broadcast")
+        return
+    with conn() as c:
+        rows = c.execute("SELECT user_id FROM users").fetchall()
+    sent = 0
+    failed = 0
+    for r in rows:
+        try:
+            await update.message.reply_to_message.copy(chat_id=r["user_id"])
+            sent += 1
+            await asyncio.sleep(0.05)
+        except Exception:
+            failed += 1
+    await update.message.reply_text(f"📢 Broadcast done. Sent: {sent}, failed: {failed}")
+
+
+async def send_user(update: Update, ctx):
+    if update.effective_user.id not in ADMINS:
+        return
+    if not update.message.reply_to_message:
+        await update.message.reply_text("Reply to a message: /send @username or /send 123456")
+        return
+    if not ctx.args:
+        await update.message.reply_text("Usage: reply + /send @username or user_id")
+        return
+    target = ctx.args[0].strip()
+    with conn() as c:
+        if target.startswith("@"):
+            row = c.execute(
+                "SELECT user_id FROM users WHERE lower(username)=lower(?)",
+                (target[1:],)
+            ).fetchone()
+        else:
+            row = c.execute(
+                "SELECT user_id FROM users WHERE user_id=?",
+                (int(target),)
+            ).fetchone()
+    if not row:
+        await update.message.reply_text("User not found in bot users.")
+        return
+    try:
+        await update.message.reply_to_message.copy(chat_id=row["user_id"])
+        await update.message.reply_text("✅ Sent to " + target)
+    except Exception as e:
+        await update.message.reply_text("❌ Failed: " + str(e))
+
+
 def main():
     init()
     app = Application.builder().token(BOT_TOKEN).build()
@@ -491,12 +650,17 @@ def main():
     app.add_handler(CommandHandler("newcode", newcode))
     app.add_handler(CommandHandler("subs", subs))
     app.add_handler(CommandHandler("kick", kick))
+    app.add_handler(CommandHandler("stats", stats))
+    app.add_handler(CommandHandler("codes", codes_cmd))
+    app.add_handler(CommandHandler("broadcast", broadcast))
+    app.add_handler(CommandHandler("send", send_user))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(
         MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, on_code)
     )
     app.job_queue.run_repeating(kick_expired, interval=600, first=30)
     app.run_polling()
+
 
 if __name__ == "__main__":
     main()
