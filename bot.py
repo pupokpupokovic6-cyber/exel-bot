@@ -1,9 +1,12 @@
 import os
-import sqlite3
 import secrets
 import logging
 import asyncio
+from contextlib import contextmanager
 from datetime import datetime, timedelta
+
+import psycopg2
+import psycopg2.extras
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, MessageHandler,
@@ -13,7 +16,10 @@ from telegram.ext import (
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL_ID = int(os.getenv("CHANNEL_ID"))
 ADMINS = {int(x) for x in os.getenv("ADMINS", "0").split(",")}
-DB = "vault.db"
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    raise RuntimeError("Set DATABASE_URL env var (Neon Postgres connection string)")
+
 PLANS = {"month": 30, "life": None}
 PRICE = {"month": 40, "life": 90}
 REF_PCT = 0.10
@@ -320,37 +326,62 @@ TEXTS = {
 }
 
 
+class _Cur:
+    def __init__(self, cur):
+        self._cur = cur
+    def execute(self, sql, params=None):
+        if params is None:
+            self._cur.execute(sql)
+        else:
+            self._cur.execute(sql, params)
+        return self
+    def fetchone(self):
+        return self._cur.fetchone()
+    def fetchall(self):
+        return self._cur.fetchall()
+
+
+@contextmanager
 def conn():
-    c = sqlite3.connect(DB)
-    c.row_factory = sqlite3.Row
-    return c
+    connection = psycopg2.connect(
+        DATABASE_URL,
+        cursor_factory=psycopg2.extras.DictCursor,
+    )
+    try:
+        cur = connection.cursor()
+        yield _Cur(cur)
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
 
 
 def init():
     with conn() as c:
         c.execute("CREATE TABLE IF NOT EXISTS codes("
-                  "code TEXT PRIMARY KEY, plan TEXT, used_by INTEGER, used_at TEXT)")
+                  "id SERIAL PRIMARY KEY, code TEXT UNIQUE NOT NULL, "
+                  "plan TEXT, used_by BIGINT, used_at TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS subs("
-                  "user_id INTEGER PRIMARY KEY, username TEXT, plan TEXT, expires_at TEXT)")
+                  "user_id BIGINT PRIMARY KEY, username TEXT, "
+                  "plan TEXT, expires_at TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS users("
-                  "user_id INTEGER PRIMARY KEY, lang TEXT, username TEXT, "
-                  "first_name TEXT, started_at TEXT, ref_code TEXT, ref_by INTEGER)")
+                  "user_id BIGINT PRIMARY KEY, lang TEXT, username TEXT, "
+                  "first_name TEXT, started_at TEXT, ref_code TEXT, ref_by BIGINT)")
         c.execute("CREATE TABLE IF NOT EXISTS refcodes("
-                  "code TEXT PRIMARY KEY, owner_id INTEGER, created_at TEXT)")
+                  "code TEXT PRIMARY KEY, owner_id BIGINT, created_at TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS ref_earn("
-                  "id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, "
-                  "buyer_id INTEGER, plan TEXT, amount REAL, at TEXT)")
+                  "id SERIAL PRIMARY KEY, owner_id BIGINT, "
+                  "buyer_id BIGINT, plan TEXT, amount REAL, at TEXT)")
         for ddl in (
-            "ALTER TABLE users ADD COLUMN username TEXT",
-            "ALTER TABLE users ADD COLUMN first_name TEXT",
-            "ALTER TABLE users ADD COLUMN started_at TEXT",
-            "ALTER TABLE users ADD COLUMN ref_code TEXT",
-            "ALTER TABLE users ADD COLUMN ref_by INTEGER",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name TEXT",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS started_at TEXT",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS ref_code TEXT",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS ref_by BIGINT",
         ):
-            try:
-                c.execute(ddl)
-            except Exception:
-                pass
+            c.execute(ddl)
 
 
 def register_user(user):
@@ -358,19 +389,19 @@ def register_user(user):
     uname = user.username or ""
     fname = user.first_name or ""
     with conn() as c:
-        row = c.execute("SELECT user_id FROM users WHERE user_id=?", (uid,)).fetchone()
+        row = c.execute("SELECT user_id FROM users WHERE user_id=%s", (uid,)).fetchone()
         if row:
-            c.execute("UPDATE users SET username=?, first_name=? WHERE user_id=?",
+            c.execute("UPDATE users SET username=%s, first_name=%s WHERE user_id=%s",
                       (uname, fname, uid))
         else:
             c.execute("INSERT INTO users(user_id, lang, username, first_name, started_at) "
-                      "VALUES (?,?,?,?,?)",
+                      "VALUES (%s,%s,%s,%s,%s)",
                       (uid, None, uname, fname, datetime.utcnow().isoformat()))
 
 
 def get_user(uid):
     with conn() as c:
-        return c.execute("SELECT * FROM users WHERE user_id=?", (uid,)).fetchone()
+        return c.execute("SELECT * FROM users WHERE user_id=%s", (uid,)).fetchone()
 
 
 def get_lang(uid):
@@ -380,16 +411,16 @@ def get_lang(uid):
 
 def set_lang(uid, lang):
     with conn() as c:
-        c.execute("UPDATE users SET lang=? WHERE user_id=?", (lang, uid))
+        c.execute("UPDATE users SET lang=%s WHERE user_id=%s", (lang, uid))
 
 
 def ensure_ref_code(uid):
     with conn() as c:
-        r = c.execute("SELECT code FROM refcodes WHERE owner_id=?", (uid,)).fetchone()
+        r = c.execute("SELECT code FROM refcodes WHERE owner_id=%s", (uid,)).fetchone()
         if r:
             return r["code"]
         code = "REF" + secrets.token_hex(3).upper()
-        c.execute("INSERT INTO refcodes(code, owner_id, created_at) VALUES (?,?,?)",
+        c.execute("INSERT INTO refcodes(code, owner_id, created_at) VALUES (%s,%s,%s)",
                   (code, uid, datetime.utcnow().isoformat()))
         return code
 
@@ -397,32 +428,32 @@ def ensure_ref_code(uid):
 def bind_ref(uid, code):
     code = code.strip().upper()
     with conn() as c:
-        r = c.execute("SELECT owner_id FROM refcodes WHERE code=?", (code,)).fetchone()
+        r = c.execute("SELECT owner_id FROM refcodes WHERE code=%s", (code,)).fetchone()
         if not r or r["owner_id"] == uid:
             return False, "not_found"
-        u = c.execute("SELECT ref_by FROM users WHERE user_id=?", (uid,)).fetchone()
+        u = c.execute("SELECT ref_by FROM users WHERE user_id=%s", (uid,)).fetchone()
         if u and u["ref_by"]:
             return False, "already"
-        c.execute("UPDATE users SET ref_by=?, ref_code=? WHERE user_id=?",
+        c.execute("UPDATE users SET ref_by=%s, ref_code=%s WHERE user_id=%s",
                   (r["owner_id"], code, uid))
         return True, r["owner_id"]
 
 
 def count_invited(uid):
     with conn() as c:
-        return c.execute("SELECT COUNT(*) FROM users WHERE ref_by=?", (uid,)).fetchone()[0]
+        return c.execute("SELECT COUNT(*) FROM users WHERE ref_by=%s", (uid,)).fetchone()[0]
 
 
 def ref_balance(uid):
     with conn() as c:
-        r = c.execute("SELECT COALESCE(SUM(amount),0) FROM ref_earn WHERE owner_id=?",
+        r = c.execute("SELECT COALESCE(SUM(amount),0) FROM ref_earn WHERE owner_id=%s",
                       (uid,)).fetchone()
     return round(r[0], 2)
 
 
 def credit_ref(buyer_id, plan):
     with conn() as c:
-        u = c.execute("SELECT ref_by FROM users WHERE user_id=?", (buyer_id,)).fetchone()
+        u = c.execute("SELECT ref_by FROM users WHERE user_id=%s", (buyer_id,)).fetchone()
         if not u or not u["ref_by"]:
             return None
         owner = u["ref_by"]
@@ -430,7 +461,7 @@ def credit_ref(buyer_id, plan):
         if amount <= 0:
             return None
         c.execute("INSERT INTO ref_earn(owner_id, buyer_id, plan, amount, at) "
-                  "VALUES (?,?,?,?,?)",
+                  "VALUES (%s,%s,%s,%s,%s)",
                   (owner, buyer_id, plan, amount, datetime.utcnow().isoformat()))
     return owner, amount
 
@@ -525,7 +556,8 @@ def profile_text(uid, lang):
     name = u["first_name"] or "—"
     uname = f"@{u['username']}" if u["username"] else "—"
     with conn() as c:
-        s = c.execute("SELECT plan, expires_at FROM subs WHERE user_id=?", (uid,)).fetchone()
+        s = c.execute("SELECT plan, expires_at FROM subs WHERE user_id=%s",
+                      (uid,)).fetchone()
     if not s:
         sub_line = t["profile_sub_none"]
     elif not s["expires_at"]:
@@ -682,14 +714,15 @@ async def on_button(update: Update, ctx):
             return
         with conn() as c:
             c.execute("DELETE FROM ref_earn")
-        await q.edit_message_text("🧹 <b>Ref balances reset.</b>", reply_markup=admin_kb(), parse_mode="HTML")
+        await q.edit_message_text("🧹 <b>Ref balances reset.</b>",
+                                  reply_markup=admin_kb(), parse_mode="HTML")
     elif data.startswith("admin_nc_"):
         if uid not in ADMINS:
             return
         plan = "month" if data.endswith("month") else "life"
         code = "EXEL-" + secrets.token_hex(4).upper()
         with conn() as c:
-            c.execute("INSERT INTO codes(code, plan) VALUES (?,?)", (code, plan))
+            c.execute("INSERT INTO codes(code, plan) VALUES (%s,%s)", (code, plan))
         await q.edit_message_text(
             f"✅ Code: <code>{code}</code> ({plan})",
             reply_markup=admin_kb(), parse_mode="HTML"
@@ -698,7 +731,7 @@ async def on_button(update: Update, ctx):
         if uid not in ADMINS:
             return
         with conn() as c:
-            rows = c.execute("SELECT * FROM codes ORDER BY rowid DESC LIMIT 10").fetchall()
+            rows = c.execute("SELECT * FROM codes ORDER BY id DESC LIMIT 10").fetchall()
         if not rows:
             await q.edit_message_text("No codes.", reply_markup=admin_kb())
             return
@@ -731,7 +764,7 @@ async def on_button(update: Update, ctx):
             return
         code = data.split("_", 1)[1]
         with conn() as c:
-            c.execute("DELETE FROM codes WHERE code=?", (code,))
+            c.execute("DELETE FROM codes WHERE code=%s", (code,))
         await q.edit_message_text("🗑 Code deleted: " + code)
 
 
@@ -745,7 +778,7 @@ async def on_code(update: Update, ctx):
         lang = get_lang(uid)
         t = TEXTS[lang]
         with conn() as c:
-            row = c.execute("SELECT * FROM codes WHERE code=?", (up,)).fetchone()
+            row = c.execute("SELECT * FROM codes WHERE code=%s", (up,)).fetchone()
             if not row or row["used_by"]:
                 await update.message.reply_text(t["bad_code"])
                 return
@@ -763,9 +796,12 @@ async def on_code(update: Update, ctx):
         with conn() as c:
             days = PLANS[row["plan"]]
             expires = (datetime.utcnow() + timedelta(days=days)).isoformat() if days else None
-            c.execute("UPDATE codes SET used_by=?, used_at=? WHERE code=?",
+            c.execute("UPDATE codes SET used_by=%s, used_at=%s WHERE code=%s",
                       (uid, datetime.utcnow().isoformat(), up))
-            c.execute("INSERT OR REPLACE INTO subs VALUES (?,?,?,?)",
+            c.execute("INSERT INTO subs(user_id, username, plan, expires_at) "
+                      "VALUES (%s,%s,%s,%s) "
+                      "ON CONFLICT (user_id) DO UPDATE SET username=EXCLUDED.username, "
+                      "plan=EXCLUDED.plan, expires_at=EXCLUDED.expires_at",
                       (uid, update.effective_user.username, row["plan"], expires))
         credited = credit_ref(uid, row["plan"])
         if credited:
@@ -803,7 +839,7 @@ async def kick_expired(ctx):
     now = datetime.utcnow().isoformat()
     with conn() as c:
         rows = c.execute(
-            "SELECT user_id FROM subs WHERE expires_at IS NOT NULL AND expires_at < ?",
+            "SELECT user_id FROM subs WHERE expires_at IS NOT NULL AND expires_at < %s",
             (now,)
         ).fetchall()
     for r in rows:
@@ -813,7 +849,7 @@ async def kick_expired(ctx):
         except Exception as e:
             logging.warning(e)
         with conn() as c:
-            c.execute("DELETE FROM subs WHERE user_id=?", (r["user_id"],))
+            c.execute("DELETE FROM subs WHERE user_id=%s", (r["user_id"],))
 
 
 async def newcode(update: Update, ctx):
@@ -825,7 +861,7 @@ async def newcode(update: Update, ctx):
         return
     code = "EXEL-" + secrets.token_hex(4).upper()
     with conn() as c:
-        c.execute("INSERT INTO codes(code, plan) VALUES (?,?)", (code, plan))
+        c.execute("INSERT INTO codes(code, plan) VALUES (%s,%s)", (code, plan))
     await update.message.reply_text(f"✅ Code: <code>{code}</code> ({plan})", parse_mode="HTML")
 
 
@@ -855,7 +891,7 @@ async def kick(update: Update, ctx):
     await ctx.bot.ban_chat_member(CHANNEL_ID, uid)
     await ctx.bot.unban_chat_member(CHANNEL_ID, uid)
     with conn() as c:
-        c.execute("DELETE FROM subs WHERE user_id=?", (uid,))
+        c.execute("DELETE FROM subs WHERE user_id=%s", (uid,))
     await update.message.reply_text("kicked")
 
 
@@ -884,7 +920,7 @@ async def codes_cmd(update: Update, ctx):
     if update.effective_user.id not in ADMINS:
         return
     with conn() as c:
-        rows = c.execute("SELECT * FROM codes ORDER BY rowid DESC LIMIT 20").fetchall()
+        rows = c.execute("SELECT * FROM codes ORDER BY id DESC LIMIT 20").fetchall()
     if not rows:
         await update.message.reply_text("No codes yet.")
         return
@@ -942,7 +978,7 @@ async def send_user(update: Update, ctx):
     if target.startswith("@"):
         with conn() as c:
             row = c.execute(
-                "SELECT user_id FROM users WHERE lower(username)=lower(?)",
+                "SELECT user_id FROM users WHERE lower(username)=lower(%s)",
                 (target[1:],)
             ).fetchone()
     else:
@@ -952,7 +988,7 @@ async def send_user(update: Update, ctx):
             await update.message.reply_text("Target must be @username or numeric id")
             return
         with conn() as c:
-            row = c.execute("SELECT user_id FROM users WHERE user_id=?", (tid,)).fetchone()
+            row = c.execute("SELECT user_id FROM users WHERE user_id=%s", (tid,)).fetchone()
 
     if not row:
         await update.message.reply_text("User not found in bot users.")
