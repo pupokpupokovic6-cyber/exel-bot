@@ -86,6 +86,35 @@ TEXTS = {
         "granted": "✅ <b>Access granted!</b>\n🔗 {link}\n\n⏳ 2 hours · 1 user.",
         "choose_ai": "📋 Pick an AI:",
         "cat_note": "\n💳 Crypto only · 📩 @shopexel",
+        "profile_title": "👤 <b>Profile</b>",
+        "profile_nick": "Nick",
+        "profile_sub": "Subscription",
+        "profile_invited": "Invited",
+        "profile_balance": "Ref. balance",
+        "profile_sub_none": "❌ none",
+        "profile_sub_life": "💎 lifetime",
+        "profile_sub_days": "🔥 {days} d.",
+        "profile_sub_expired": "⏰ expired",
+        "profile_your_code": "🎟 Your code",
+        "profile_hint": "<i>Friend enters it in Profile → you get 10% of their purchase.</i>",
+        "ref_btn": "🎁 Referral",
+        "ref_menu": ("🎁 <b>Referral</b>\n\n"
+            "Your code: <code>{code}</code>\n"
+            "Invited: <b>{inv}</b>\n\n"
+            "<b>10%</b> of friend's purchase ($4 month · $9 life)\n"
+            "Withdraw from <b>${min}$</b> · DM <b>@shopexel</b>\n\n{status}"),
+        "ref_status_ready": "✅ Balance <b>${bal}</b> — available. DM <b>@shopexel</b>.",
+        "ref_status_need": "⏳ <b>${bal}</b> of ${min}. Need <b>${need}</b> more.",
+        "ref_enter": "✏️ Send your referral code here (REF...).",
+        "ref_enter_btn": "✏️ Enter code",
+        "ref_ok": "✅ Referral code accepted!",
+        "ref_already": "Already linked.",
+        "ref_not_found": "❌ Code not found.",
+        "ref_bonus": "💰 <b>+${amount}</b> — your referral bought <b>{plan}</b>!\nWithdraw from ${min} — DM @shopexel.",
+        "bal_line_ready": "${bal} — <b>available to withdraw</b> · DM @shopexel",
+        "bal_line_need": "${bal} · need <b>${need}</b> more",
+        "lang_prompt": "🌍 Choose language:",
+        "lang_start": "🌍 Choose language / Elige idioma / 选择语言 / Выберите язык:",
     },
     "ru": {
         "welcome": ("🎄✨ <b>ShopExel</b> ✨\n\n"
@@ -124,6 +153,35 @@ TEXTS = {
         "granted": "✅ <b>Доступ выдан!</b>\n🔗 {link}\n\n⏳ 2 часа · 1 пользователь.",
         "choose_ai": "📋 Выбери ИИ:",
         "cat_note": "\n💳 Только крипта · 📩 @shopexel",
+        "profile_title": "👤 <b>Профиль</b>",
+        "profile_nick": "Ник",
+        "profile_sub": "Подписка",
+        "profile_invited": "Приглашено",
+        "profile_balance": "Реф. баланс",
+        "profile_sub_none": "❌ нет",
+        "profile_sub_life": "💎 навсегда",
+        "profile_sub_days": "🔥 {days} дн.",
+        "profile_sub_expired": "⏰ истекла",
+        "profile_your_code": "🎟 Твой код",
+        "profile_hint": "<i>Друг вводит его в Профиле → ты получаешь 10% с его покупки.</i>",
+        "ref_btn": "🎁 Рефералка",
+        "ref_menu": ("🎁 <b>Рефералка</b>\n\n"
+            "Твой код: <code>{code}</code>\n"
+            "Приглашено: <b>{inv}</b>\n\n"
+            "<b>10%</b> с покупки друга ($4 month · $9 life)\n"
+            "Вывод от <b>${min}$</b> · написать <b>@shopexel</b>\n\n{status}"),
+        "ref_status_ready": "✅ Баланс <b>${bal}</b> — доступен вывод. Напиши <b>@shopexel</b>.",
+        "ref_status_need": "⏳ <b>${bal}</b> из ${min}. Копи ещё <b>${need}</b>.",
+        "ref_enter": "✏️ Отправь реферальный код сюда в чат (REF...).",
+        "ref_enter_btn": "✏️ Ввести код",
+        "ref_ok": "✅ Реф. код принят!",
+        "ref_already": "Уже привязан код.",
+        "ref_not_found": "❌ Код не найден.",
+        "ref_bonus": "💰 <b>+${amount}</b> — твой реферал купил <b>{plan}</b>!\nВывод от ${min} — писать @shopexel.",
+        "bal_line_ready": "${bal} — <b>доступно к выводу</b> · напиши @shopexel",
+        "bal_line_need": "${bal} · до вывода ещё <b>${need}</b>",
+        "lang_prompt": "🌍 Выбери язык:",
+        "lang_start": "🌍 Choose language / Elige idioma / 选择语言 / Выберите язык:",
     },
     "es": {
         "welcome": ("🎄✨ <b>ShopExel</b> ✨\n\n"
@@ -162,6 +220,35 @@ TEXTS = {
         "granted": "✅ <b>¡Acceso concedido!</b>\n🔗 {link}\n\n⏳ 2h · 1 usuario.",
         "choose_ai": "📋 Elige una IA:",
         "cat_note": "\n💳 Solo cripto · 📩 @shopexel",
+        "profile_title": "👤 <b>Perfil</b>",
+        "profile_nick": "Nick",
+        "profile_sub": "Suscripción",
+        "profile_invited": "Invitados",
+        "profile_balance": "Saldo ref.",
+        "profile_sub_none": "❌ ninguno",
+        "profile_sub_life": "💎 de por vida",
+        "profile_sub_days": "🔥 {days} días",
+        "profile_sub_expired": "⏰ expirada",
+        "profile_your_code": "🎟 Tu código",
+        "profile_hint": "<i>Un amigo lo introduce en Perfil → recibes 10% de su compra.</i>",
+        "ref_btn": "🎁 Referidos",
+        "ref_menu": ("🎁 <b>Referidos</b>\n\n"
+            "Tu código: <code>{code}</code>\n"
+            "Invitados: <b>{inv}</b>\n\n"
+            "<b>10%</b> de la compra de tu amigo ($4 mes · $9 vida)\n"
+            "Retiro desde <b>${min}$</b> · escribe a <b>@shopexel</b>\n\n{status}"),
+        "ref_status_ready": "✅ Saldo <b>${bal}</b> — disponible. Escribe a <b>@shopexel</b>.",
+        "ref_status_need": "⏳ <b>${bal}</b> de ${min}. Faltan <b>${need}</b>.",
+        "ref_enter": "✏️ Envía tu código de referido aquí (REF...).",
+        "ref_enter_btn": "✏️ Introducir código",
+        "ref_ok": "✅ ¡Código aceptado!",
+        "ref_already": "Ya tienes un código vinculado.",
+        "ref_not_found": "❌ Código no encontrado.",
+        "ref_bonus": "💰 <b>+${amount}</b> — tu referido compró <b>{plan}</b>!\nRetiro desde ${min} — escribe a @shopexel.",
+        "bal_line_ready": "${bal} — <b>disponible para retiro</b> · escribe a @shopexel",
+        "bal_line_need": "${bal} · faltan <b>${need}</b>",
+        "lang_prompt": "🌍 Elige idioma:",
+        "lang_start": "🌍 Choose language / Elige idioma / 选择语言 / Выберите язык:",
     },
     "zh": {
         "welcome": ("🎄✨ <b>ShopExel</b> ✨\n\n"
@@ -200,6 +287,35 @@ TEXTS = {
         "granted": "✅ <b>已授权！</b>\n🔗 {link}\n\n⏳ 2 小时 · 1 人。",
         "choose_ai": "📋 选择 AI：",
         "cat_note": "\n💳 仅加密货币 · 📩 @shopexel",
+        "profile_title": "👤 <b>个人资料</b>",
+        "profile_nick": "昵称",
+        "profile_sub": "订阅",
+        "profile_invited": "已邀请",
+        "profile_balance": "推荐余额",
+        "profile_sub_none": "❌ 无",
+        "profile_sub_life": "💎 永久",
+        "profile_sub_days": "🔥 {days} 天",
+        "profile_sub_expired": "⏰ 已过期",
+        "profile_your_code": "🎟 你的代码",
+        "profile_hint": "<i>朋友在个人资料输入 → 你获得其购买的 10%。</i>",
+        "ref_btn": "🎁 推荐",
+        "ref_menu": ("🎁 <b>推荐</b>\n\n"
+            "你的代码：<code>{code}</code>\n"
+            "已邀请：<b>{inv}</b>\n\n"
+            "朋友购买的 <b>10%</b>（月 $4 · 永久 $9）\n"
+            "提现起 <b>${min}$</b> · 私信 <b>@shopexel</b>\n\n{status}"),
+        "ref_status_ready": "✅ 余额 <b>${bal}</b> — 可提现。私信 <b>@shopexel</b>。",
+        "ref_status_need": "⏳ <b>${bal}</b> / ${min}。还需 <b>${need}</b>。",
+        "ref_enter": "✏️ 请在此发送推荐代码 (REF...)。",
+        "ref_enter_btn": "✏️ 输入代码",
+        "ref_ok": "✅ 推荐代码已接受！",
+        "ref_already": "已绑定代码。",
+        "ref_not_found": "❌ 代码未找到。",
+        "ref_bonus": "💰 <b>+${amount}</b> — 你的推荐购买了 <b>{plan}</b>！\n提现起 ${min} — 私信 @shopexel。",
+        "bal_line_ready": "${bal} — <b>可提现</b> · 私信 @shopexel",
+        "bal_line_need": "${bal} · 还需 <b>${need}</b>",
+        "lang_prompt": "🌍 选择语言：",
+        "lang_start": "🌍 Choose language / Elige idioma / 选择语言 / Выберите язык:",
     },
 }
 
@@ -319,13 +435,6 @@ def credit_ref(buyer_id, plan):
     return owner, amount
 
 
-def ref_status_line(bal):
-    if bal >= REF_MIN:
-        return f"${bal} — <b>доступно к выводу</b> · напиши @shopexel"
-    need = round(REF_MIN - bal, 2)
-    return f"${bal} · до вывода ещё <b>${need}</b>"
-
-
 def lang_kb():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("🇬🇧 English", callback_data="lang_en"),
@@ -370,7 +479,7 @@ def admin_kb():
 def profile_kb(lang, uid):
     t = TEXTS[lang]
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("🎁 Referral", callback_data="ref_menu"),
+        [InlineKeyboardButton(t["ref_btn"], callback_data="ref_menu"),
          InlineKeyboardButton(t["price_btn"], callback_data="price")],
         [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
     ])
@@ -379,7 +488,7 @@ def profile_kb(lang, uid):
 def ref_kb(lang):
     t = TEXTS[lang]
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("✏️ Enter code", callback_data="ref_enter")],
+        [InlineKeyboardButton(t["ref_enter_btn"], callback_data="ref_enter")],
         [InlineKeyboardButton(t["back_btn"], callback_data="profile")],
     ])
 
@@ -411,29 +520,34 @@ def cat_text(lang, key):
 
 
 def profile_text(uid, lang):
+    t = TEXTS[lang]
     u = get_user(uid)
     name = u["first_name"] or "—"
     uname = f"@{u['username']}" if u["username"] else "—"
     with conn() as c:
         s = c.execute("SELECT plan, expires_at FROM subs WHERE user_id=?", (uid,)).fetchone()
     if not s:
-        sub_line = "❌ нет"
+        sub_line = t["profile_sub_none"]
     elif not s["expires_at"]:
-        sub_line = "💎 навсегда"
+        sub_line = t["profile_sub_life"]
     else:
         days = (datetime.fromisoformat(s["expires_at"]) - datetime.utcnow()).days
-        sub_line = f"🔥 {days} дн." if days >= 0 else "⏰ истекла"
+        sub_line = t["profile_sub_days"].format(days=days) if days >= 0 else t["profile_sub_expired"]
     invited = count_invited(uid)
     ref_code = ensure_ref_code(uid)
     bal = ref_balance(uid)
+    if bal >= REF_MIN:
+        bal_line = t["bal_line_ready"].format(bal=bal)
+    else:
+        bal_line = t["bal_line_need"].format(bal=bal, need=round(REF_MIN - bal, 2))
     return (
-        f"👤 <b>Профиль</b>\n\n"
-        f"┌ <b>Ник:</b> {name} ({uname})\n"
-        f"├ <b>Подписка:</b> {sub_line}\n"
-        f"├ <b>Приглашено:</b> {invited}\n"
-        f"└ <b>Реф. баланс:</b> {ref_status_line(bal)}\n\n"
-        f"🎟 Твой код: <code>{ref_code}</code>\n"
-        f"<i>Друг вводит его в Профиле → ты получаешь 10% с его покупки.</i>"
+        f"{t['profile_title']}\n\n"
+        f"┌ <b>{t['profile_nick']}:</b> {name} ({uname})\n"
+        f"├ <b>{t['profile_sub']}:</b> {sub_line}\n"
+        f"├ <b>{t['profile_invited']}:</b> {invited}\n"
+        f"└ <b>{t['profile_balance']}:</b> {bal_line}\n\n"
+        f"{t['profile_your_code']}: <code>{ref_code}</code>\n"
+        f"{t['profile_hint']}"
     )
 
 
@@ -443,8 +557,7 @@ async def start(update: Update, ctx):
     u = get_user(uid)
     if not u or not u["lang"]:
         await update.message.reply_text(
-            "🌍 Choose language / Elige idioma / 选择语言 / Выберите язык:",
-            reply_markup=lang_kb(),
+            TEXTS["en"]["lang_start"], reply_markup=lang_kb()
         )
         return
     lang = u["lang"]
@@ -468,7 +581,7 @@ async def on_button(update: Update, ctx):
         return
 
     if data == "change_lang":
-        await q.edit_message_text("🌍 Choose language:", reply_markup=lang_kb())
+        await q.edit_message_text(TEXTS[get_lang(uid)]["lang_prompt"], reply_markup=lang_kb())
         return
 
     lang = get_lang(uid)
@@ -483,23 +596,13 @@ async def on_button(update: Update, ctx):
         bal = ref_balance(uid)
         inv = count_invited(uid)
         if bal >= REF_MIN:
-            w = f"✅ Баланс <b>${bal}</b> — доступен вывод. Напиши <b>@shopexel</b>."
+            st = t["ref_status_ready"].format(bal=bal)
         else:
-            w = (f"⏳ <b>${bal}</b> из ${REF_MIN}. "
-                 f"Копи ещё <b>${round(REF_MIN - bal, 2)}</b>.")
-        txt = (
-            f"🎁 <b>Рефералка</b>\n\n"
-            f"Твой код: <code>{code}</code>\n"
-            f"Приглашено: <b>{inv}</b>\n\n"
-            f"<b>10%</b> с покупки друга ($4 month · $9 life)\n"
-            f"Вывод от <b>${int(REF_MIN)}$</b> · написать <b>@shopexel</b>\n\n{w}"
-        )
+            st = t["ref_status_need"].format(bal=bal, min=int(REF_MIN), need=round(REF_MIN - bal, 2))
+        txt = t["ref_menu"].format(code=code, inv=inv, min=int(REF_MIN), status=st)
         await q.edit_message_text(txt, reply_markup=ref_kb(lang), parse_mode="HTML")
     elif data == "ref_enter":
-        await q.edit_message_text(
-            "✏️ Отправь реферальный код сюда в чат (REF...).",
-            reply_markup=ref_kb(lang),
-        )
+        await q.edit_message_text(t["ref_enter"], reply_markup=ref_kb(lang))
     elif data == "price":
         kb = InlineKeyboardMarkup([
             [InlineKeyboardButton(t["prompts_btn"], callback_data="prompts_menu"),
@@ -568,9 +671,9 @@ async def on_button(update: Update, ctx):
                 "GROUP BY owner_id ORDER BY s DESC LIMIT 15"
             ).fetchall()
         if not rows:
-            txt = "Пока пусто."
+            txt = "Empty."
         else:
-            txt = "💰 <b>Балансы рефералов:</b>\n\n" + "\n".join(
+            txt = "💰 <b>Ref balances:</b>\n\n" + "\n".join(
                 f'<code>{r["owner_id"]}</code> — <b>${round(r["s"],2)}</b>' for r in rows
             )
         await q.edit_message_text(txt, reply_markup=admin_kb(), parse_mode="HTML")
@@ -579,10 +682,7 @@ async def on_button(update: Update, ctx):
             return
         with conn() as c:
             c.execute("DELETE FROM ref_earn")
-        await q.edit_message_text(
-            "🧹 <b>Реф. балансы обнулены.</b>",
-            reply_markup=admin_kb(), parse_mode="HTML"
-        )
+        await q.edit_message_text("🧹 <b>Ref balances reset.</b>", reply_markup=admin_kb(), parse_mode="HTML")
     elif data.startswith("admin_nc_"):
         if uid not in ADMINS:
             return
@@ -671,10 +771,13 @@ async def on_code(update: Update, ctx):
         if credited:
             owner, amount = credited
             try:
+                owner_lang = get_lang(owner)
                 await ctx.bot.send_message(
                     owner,
-                    f"💰 <b>+${amount}</b> — твой реферал купил <b>{row['plan']}</b>!\n"
-                    f"Вывод от ${int(REF_MIN)} — писать @shopexel."
+                    TEXTS[owner_lang]["ref_bonus"].format(
+                        amount=amount, plan=row["plan"], min=int(REF_MIN)
+                    ),
+                    parse_mode="HTML"
                 )
             except Exception:
                 pass
@@ -685,13 +788,14 @@ async def on_code(update: Update, ctx):
 
     if up.startswith("REF"):
         uid = update.effective_user.id
+        t = TEXTS[get_lang(uid)]
         ok, info = bind_ref(uid, up)
         if ok:
-            await update.message.reply_text("✅ Реф. код принят!")
+            await update.message.reply_text(t["ref_ok"])
         elif info == "already":
-            await update.message.reply_text("Уже привязан код.")
+            await update.message.reply_text(t["ref_already"])
         else:
-            await update.message.reply_text("❌ Код не найден.")
+            await update.message.reply_text(t["ref_not_found"])
         return
 
 
