@@ -20,9 +20,9 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL not set")
 
-PHOTO_WELCOME = os.getenv("PHOTO_WELCOME", "")
-PHOTO_MONTH = os.getenv("PHOTO_MONTH", "")
-PHOTO_LIFE = os.getenv("PHOTO_LIFE", "")
+PHOTO_WELCOME = os.getenv("PHOTO_WELCOME", "AgACAgEAAxkBAAOkazaoSp6ntqQeGwiLmSKfat_tj1UAAiANaxum6LlFsufxKN0fekcBAAMCAAN3AAM9BA")
+PHOTO_MONTH = os.getenv("PHOTO_MONTH", "AgACAgEAAxkBAAOiazaoStMahgvtYWplcDi5O48T6_kAAh4Naxum6LlF1FhiDu2s700BAAMCAAN3AAM9BA")
+PHOTO_LIFE = os.getenv("PHOTO_LIFE", "AgACAgEAAxkBAAOjazaoSqFAWAgjUL10s7NBewY1rdwAAh8Naxum6LlFI5Lc7KZYeSwBAAMCAAN3AAM9BA")
 PHOTO_UPGRADE = os.getenv("PHOTO_UPGRADE", PHOTO_MONTH)
 
 PLANS = {"month": 30, "life": None, "upgrade": None}
@@ -39,6 +39,28 @@ PAYMENT = {
     "usdt_bep": "0x2680EF55Df108170bED40873F36DDAC9B96c8c2D",
 }
 
+PROMPTS = {
+    "claude": ("🤖 Claude", [
+        ("(TOP) Fable 5.2", "60"), ("Fable 5.1", "50"),
+        ("(TOP) Opus 5.5", "40"), ("Opus 5 (Cheats)", "35"),
+        ("Opus 4.6-4.7", "30"), ("Opus 4.8", "25"),
+        ("Haiku 5.5", "20"), ("Sonnet 5.5", "20"),
+        ("Sonnet 4.6 (Thinking/Max)", "15"),
+    ]),
+    "chatgpt": ("🤖 ChatGPT", [
+        ("(TOP) Astra 6.3", "30", "40"), ("(TOP) Astra 6.2", "40"),
+        ("Sol 6.2", "35"), ("Astra 6-6.1 (MAX)", "30"),
+        ("Sol 6.1", "25"), ("Luna 6", "20"), ("Luna 5.6", "15"),
+    ]),
+    "gemini": ("🤖 Gemini", [
+        ("Argon 4", "30"), ("Flash 3.8", "20"), ("Flash-Lite 3.5", "15"),
+    ]),
+    "deepseek": ("🐋 DeepSeek", [("(TOP) 4.1", "10")]),
+    "kimi": ("🌙 Kimi", [("K3.1 Pro", "30"), ("K3 Max", "20")]),
+    "grok": ("🤖 Grok", [("4.7", "20"), ("Code/Cheat", "15")]),
+    "qwen": ("🤖 Qwen", [("4 (without thinking)", "30"), ("3.8 MAX", "20")]),
+}
+
 TEXTS = {
     "en": {
         "welcome": ("🎄✨ <b>ShopExel</b> ✨\n\n"
@@ -51,22 +73,20 @@ TEXTS = {
         "profile_btn": "👤 Profile", "price_btn": "🛒 Price",
         "help_btn": "ℹ️ Help", "contact_btn": "💬 Contact",
         "back_btn": "🔙 Back", "menu_btn": "🏠 Menu",
+        "prompts_btn": "📋 Prompts",
         "month_btn": "🔥 1 Month — $30", "life_btn": "💎 Lifetime — $70",
         "upgrade_btn": "⬆️ Upgrade to Lifetime — $35",
         "price_title": "🛒 <b>Price list</b>\n\nPick a plan:",
+        "choose_ai": "📋 Pick an AI:",
+        "cat_note": "\n💳 Crypto only · 📩 @shopexel",
         "month_card": ("🔥 <b>1 Month — $30</b> (was <s>$50</s>)\n\n"
-            "🔓 Private channel access\n"
-            "🛡 40-day guarantee\n"
-            "🔄 Regular updates\n\n"
+            "🔓 Private channel access\n🛡 40-day guarantee\n🔄 Regular updates\n\n"
             "Tap Pay to get wallet addresses."),
         "life_card": ("💎 <b>Lifetime — $70</b> (was <s>$90</s>)\n\n"
-            "🔓 Private channel forever\n"
-            "🛡 40-day guarantee\n"
-            "🔄 Regular updates\n\n"
+            "🔓 Private channel forever\n🛡 40-day guarantee\n🔄 Regular updates\n\n"
             "Tap Pay to get wallet addresses."),
         "upgrade_card": ("⬆️ <b>Upgrade to Lifetime — $35</b> (was <s>$50</s>)\n\n"
-            "Your month plan becomes lifetime.\n"
-            "Only available within 7 days after activation."),
+            "Your month plan becomes lifetime.\nAvailable within 7 days after activation."),
         "pay_text": ("💳 <b>Payment details</b>\n\n"
             "🟢 <b>USDT TRC20:</b>\n<code>{usdt_trc}</code>\n\n"
             "🟡 <b>USDT BEP20:</b>\n<code>{usdt_bep}</code>\n\n"
@@ -77,7 +97,8 @@ TEXTS = {
         "txid_request": "📩 Send your TxID here.",
         "txid_accepted": "✅ TxID received. Wait for check.",
         "txid_cooldown": "⏳ Too fast. Try again in a minute.",
-        "order_reject": "❌ Ваше TxID не прошло проверку. Оплата возможно не прошла или ещё в стадии отправки. Если возникнут проблемы — пиши @shopexel.",
+        "order_reject": ("❌ Your TxID failed verification. The payment may not have arrived "
+            "or is still processing. If any issues — DM @shopexel."),
         "granted_month": ("✅ <b>Access granted!</b>\n"
             "Code: <code>{code}</code>\n\n"
             "Send this code to the bot in private chat to get the invite link."),
@@ -137,22 +158,20 @@ TEXTS = {
         "profile_btn": "👤 Профиль", "price_btn": "🛒 Прайс",
         "help_btn": "ℹ️ Помощь", "contact_btn": "💬 Владелец",
         "back_btn": "🔙 Назад", "menu_btn": "🏠 Меню",
+        "prompts_btn": "📋 Промпты",
         "month_btn": "🔥 1 месяц — $30", "life_btn": "💎 Навсегда — $70",
         "upgrade_btn": "⬆️ Апгрейд до навсегда — $35",
         "price_title": "🛒 <b>Прайс-лист</b>\n\nВыбери тариф:",
+        "choose_ai": "📋 Выбери ИИ:",
+        "cat_note": "\n💳 Только крипта · 📩 @shopexel",
         "month_card": ("🔥 <b>1 месяц — $30</b> (было <s>$50</s>)\n\n"
-            "🔓 Доступ в приватный канал\n"
-            "🛡 Гарантия 40 дней\n"
-            "🔄 Регулярные обновления\n\n"
+            "🔓 Доступ в приватный канал\n🛡 Гарантия 40 дней\n🔄 Регулярные обновления\n\n"
             "Жми Оплатить — получишь реквизиты."),
         "life_card": ("💎 <b>Навсегда — $70</b> (было <s>$90</s>)\n\n"
-            "🔓 Приватный канал навсегда\n"
-            "🛡 Гарантия 40 дней\n"
-            "🔄 Регулярные обновления\n\n"
+            "🔓 Приватный канал навсегда\n🛡 Гарантия 40 дней\n🔄 Регулярные обновления\n\n"
             "Жми Оплатить — получишь реквизиты."),
         "upgrade_card": ("⬆️ <b>Апгрейд до навсегда — $35</b> (было <s>$50</s>)\n\n"
-            "Твой месячный план станет пожизненным.\n"
-            "Доступно только 7 дней после активации месяца."),
+            "Твой месячный план станет пожизненным.\nДоступно 7 дней после активации месяца."),
         "pay_text": ("💳 <b>Реквизиты</b>\n\n"
             "🟢 <b>USDT TRC20:</b>\n<code>{usdt_trc}</code>\n\n"
             "🟡 <b>USDT BEP20:</b>\n<code>{usdt_bep}</code>\n\n"
@@ -163,7 +182,8 @@ TEXTS = {
         "txid_request": "📩 Отправь TxID сюда.",
         "txid_accepted": "✅ TxID получен. Жди проверки.",
         "txid_cooldown": "⏳ Слишком быстро. Попробуй через минуту.",
-        "order_reject": "❌ Ваше TxID не прошло проверку. Оплата возможно не прошла или ещё в стадии отправки. Если возникнут проблемы — пиши @shopexel.",
+        "order_reject": ("❌ Ваше TxID не прошло проверку. Оплата возможно не прошла или ещё "
+            "в стадии отправки. Если возникнут проблемы — пиши @shopexel."),
         "granted_month": ("✅ <b>Доступ выдан!</b>\n"
             "Код: <code>{code}</code>\n\n"
             "Отправь этот код боту в личку, чтобы получить ссылку."),
@@ -223,9 +243,12 @@ TEXTS = {
         "profile_btn": "👤 Perfil", "price_btn": "🛒 Precios",
         "help_btn": "ℹ️ Ayuda", "contact_btn": "💬 Dueño",
         "back_btn": "🔙 Volver", "menu_btn": "🏠 Menú",
+        "prompts_btn": "📋 Prompts",
         "month_btn": "🔥 1 Mes — $30", "life_btn": "💎 Vida — $70",
         "upgrade_btn": "⬆️ Mejorar a Vida — $35",
         "price_title": "🛒 <b>Precios</b>\n\nElige un plan:",
+        "choose_ai": "📋 Elige una IA:",
+        "cat_note": "\n💳 Solo cripto · 📩 @shopexel",
         "month_card": ("🔥 <b>1 Mes — $30</b> (antes <s>$50</s>)\n\n"
             "🔓 Acceso al canal privado\n🛡 Garantía 40 días\n🔄 Actualizaciones\n\n"
             "Pulsa Pagar para ver direcciones."),
@@ -244,7 +267,8 @@ TEXTS = {
         "txid_request": "📩 Envía tu TxID aquí.",
         "txid_accepted": "✅ TxID recibido. Espera revisión.",
         "txid_cooldown": "⏳ Demasiado rápido. Prueba en un minuto.",
-        "order_reject": "❌ Ваше TxID не прошло проверку. Оплата возможно не прошла или ещё в стадии отправки. Если возникнут проблемы — пиши @shopexel.",
+        "order_reject": ("❌ Tu TxID no pasó la verificación. El pago puede no haber llegado "
+            "o aún está en proceso. Si surge algún problema — escribe a @shopexel."),
         "granted_month": ("✅ <b>¡Acceso concedido!</b>\nCódigo: <code>{code}</code>\n\n"
             "Envía este código al bot en privado para obtener el enlace."),
         "granted_life": ("✅ <b>¡Acceso vitalicio concedido!</b>\nCódigo: <code>{code}</code>\n\n"
@@ -302,28 +326,29 @@ TEXTS = {
         "profile_btn": "👤 个人", "price_btn": "🛒 价格",
         "help_btn": "ℹ️ 帮助", "contact_btn": "💬 卖家",
         "back_btn": "🔙 返回", "menu_btn": "🏠 菜单",
+        "prompts_btn": "📋 提示词",
         "month_btn": "🔥 1 个月 — $30", "life_btn": "💎 永久 — $70",
         "upgrade_btn": "⬆️ 升级永久 — $35",
         "price_title": "🛒 <b>价格表</b>\n\n选择套餐:",
+        "choose_ai": "📋 选择 AI：",
+        "cat_note": "\n💳 仅加密货币 · 📩 @shopexel",
         "month_card": ("🔥 <b>1 个月 — $30</b> (原 <s>$50</s>)\n\n"
-            "🔓 私密频道\n🛡 40 天保障\n🔄 定期更新\n\n"
-            "点击支付获取地址。"),
+            "🔓 私密频道\n🛡 40 天保障\n🔄 定期更新\n\n点击支付获取地址。"),
         "life_card": ("💎 <b>永久 — $70</b> (原 <s>$90</s>)\n\n"
-            "🔓 永久私密频道\n🛡 40 天保障\n🔄 定期更新\n\n"
-            "点击支付获取地址。"),
+            "🔓 永久私密频道\n🛡 40 天保障\n🔄 定期更新\n\n点击支付获取地址。"),
         "upgrade_card": ("⬆️ <b>升级永久 — $35</b> (原 <s>$50</s>)\n\n"
             "月付将变为永久。激活后 7 天内有效。"),
         "pay_text": ("💳 <b>支付信息</b>\n\n"
             "🟢 <b>USDT TRC20:</b>\n<code>{usdt_trc}</code>\n\n"
             "🟡 <b>USDT BEP20:</b>\n<code>{usdt_bep}</code>\n\n"
             "🟠 <b>BTC:</b>\n<code>{btc}</code>\n\n"
-            "其他币种? 私信 @shopexel。\n\n"
-            "付款后点击 <b>我已支付</b> 并发送 TxID。"),
+            "其他币种? 私信 @shopexel。\n\n付款后点击 <b>我已支付</b> 并发送 TxID。"),
         "pay_i_paid": "✅ 我已支付",
         "txid_request": "📩 请发送 TxID。",
         "txid_accepted": "✅ 已收到 TxID，等待检查。",
         "txid_cooldown": "⏳ 太快了，一分钟后再试。",
-        "order_reject": "❌ Ваше TxID не прошло проверку. Оплата возможно не прошла или ещё в стадии отправки. Если возникнут проблемы — пиши @shopexel.",
+        "order_reject": ("❌ 你的 TxID 未通过验证。付款可能未成功或仍在处理中。"
+            "如有问题 — 私信 @shopexel。"),
         "granted_month": ("✅ <b>已授权！</b>\n代码: <code>{code}</code>\n\n"
             "请将代码私聊发送给机器人以获取链接。"),
         "granted_life": ("✅ <b>永久授权！</b>\n代码: <code>{code}</code>\n\n"
@@ -603,16 +628,42 @@ def price_kb(lang):
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(t["month_btn"], callback_data="buy_month"),
          InlineKeyboardButton(t["life_btn"], callback_data="buy_life")],
+        [InlineKeyboardButton(t["prompts_btn"], callback_data="prompts_menu")],
         [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
     ])
 
 
+def prompts_kb(lang):
+    t = TEXTS[lang]
+    keys = list(PROMPTS)
+    rows = []
+    for i in range(0, len(keys), 2):
+        row = [InlineKeyboardButton(PROMPTS[k][0], callback_data=f"cat_{k}")
+               for k in keys[i:i+2]]
+        rows.append(row)
+    rows.append([InlineKeyboardButton(t["back_btn"], callback_data="price")])
+    return InlineKeyboardMarkup(rows)
+
+
+def cat_text(lang, key):
+    title, items = PROMPTS[key]
+    lines = [f"<b>{title}</b>\n"]
+    for item in items:
+        if len(item) == 3:
+            name, price, old = item
+            lines.append(f"• {name}: <s>${old}</s> <b>${price}</b> 🔥")
+        else:
+            name, price = item
+            lines.append(f"• {name}: <b>${price}</b>")
+    lines.append(TEXTS[lang]["cat_note"])
+    return "\n".join(lines)
+
+
 def card_kb(lang, plan):
     t = TEXTS[lang]
-    back = "price"
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("💳 Pay", callback_data=f"pay_{plan}")],
-        [InlineKeyboardButton(t["back_btn"], callback_data=back)],
+        [InlineKeyboardButton(t["back_btn"], callback_data="price")],
     ])
 
 
@@ -668,13 +719,20 @@ def profile_text(uid, lang):
     )
 
 
-async def send_welcome(ctx, chat_id, uid, lang, photo=None):
-    text = TEXTS[lang]["welcome"]
-    kb = main_kb(lang, uid)
+async def send_photo_or_text(ctx, chat_id, photo, caption, kb):
     if photo:
-        await ctx.bot.send_photo(chat_id, photo, caption=text, reply_markup=kb, parse_mode="HTML")
-    else:
-        await ctx.bot.send_message(chat_id, text, reply_markup=kb, parse_mode="HTML")
+        try:
+            await ctx.bot.send_photo(chat_id, photo, caption=caption,
+                                     reply_markup=kb, parse_mode="HTML")
+            return
+        except Exception as e:
+            logging.warning("send_photo failed: %s", e)
+    await ctx.bot.send_message(chat_id, caption, reply_markup=kb, parse_mode="HTML")
+
+
+async def send_welcome(ctx, chat_id, uid, lang, photo=None):
+    await send_photo_or_text(ctx, chat_id, photo or PHOTO_WELCOME or None,
+                             TEXTS[lang]["welcome"], main_kb(lang, uid))
 
 
 async def start(update: Update, ctx):
@@ -748,7 +806,6 @@ async def on_button(update: Update, ctx):
     lang = get_lang(uid)
     t = TEXTS[lang]
 
-    # admin only callbacks
     if (data.startswith("admin_") or data.startswith("grant_") or data.startswith("reject_")
             or data.startswith("delcode_") or data.startswith("refreset_")
             or data.startswith("bc_") or data == "admin_refreset"):
@@ -774,36 +831,28 @@ async def on_button(update: Update, ctx):
         await q.message.reply_text(t["ref_enter"], reply_markup=ref_kb(lang))
     elif data == "price":
         await q.message.reply_text(t["price_title"], reply_markup=price_kb(lang), parse_mode="HTML")
+    elif data == "prompts_menu":
+        await q.message.reply_text(t["choose_ai"], reply_markup=prompts_kb(lang))
+    elif data.startswith("cat_"):
+        key = data.split("_", 1)[1]
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton(t["back_btn"], callback_data="prompts_menu")]])
+        await q.message.reply_text(cat_text(lang, key), reply_markup=kb, parse_mode="HTML")
     elif data == "buy_month":
-        photo = PHOTO_MONTH or None
-        kb = card_kb(lang, "month")
-        caption = t["month_card"]
-        if photo:
-            await ctx.bot.send_photo(q.message.chat_id, photo, caption=caption, reply_markup=kb, parse_mode="HTML")
-        else:
-            await q.message.reply_text(caption, reply_markup=kb, parse_mode="HTML")
+        await send_photo_or_text(ctx, q.message.chat_id, PHOTO_MONTH or None,
+                                 t["month_card"], card_kb(lang, "month"))
     elif data == "buy_life":
-        photo = PHOTO_LIFE or None
-        kb = card_kb(lang, "life")
-        caption = t["life_card"]
-        if photo:
-            await ctx.bot.send_photo(q.message.chat_id, photo, caption=caption, reply_markup=kb, parse_mode="HTML")
-        else:
-            await q.message.reply_text(caption, reply_markup=kb, parse_mode="HTML")
+        await send_photo_or_text(ctx, q.message.chat_id, PHOTO_LIFE or None,
+                                 t["life_card"], card_kb(lang, "life"))
     elif data == "upgrade":
         if not upgrade_eligible(uid):
             await q.message.reply_text(t["upgrade_not_available"])
             return
-        photo = PHOTO_UPGRADE or None
         kb = InlineKeyboardMarkup([
             [InlineKeyboardButton("💳 Pay", callback_data="pay_upgrade")],
             [InlineKeyboardButton(t["back_btn"], callback_data="profile")],
         ])
-        caption = t["upgrade_card"]
-        if photo:
-            await ctx.bot.send_photo(q.message.chat_id, photo, caption=caption, reply_markup=kb, parse_mode="HTML")
-        else:
-            await q.message.reply_text(caption, reply_markup=kb, parse_mode="HTML")
+        await send_photo_or_text(ctx, q.message.chat_id, PHOTO_UPGRADE or None,
+                                 t["upgrade_card"], kb)
     elif data.startswith("pay_"):
         plan = data.split("_", 1)[1]
         txt = t["pay_text"].format(
@@ -1101,7 +1150,6 @@ async def on_text(update: Update, ctx):
             await update.message.reply_text(t["ref_not_found"])
         return
 
-    # TxID flow
     u = get_user(update.effective_user.id)
     if u and u["pending_action"] == "txid":
         uid = update.effective_user.id
@@ -1336,6 +1384,8 @@ async def send_user(update: Update, ctx):
 
 def main():
     init()
+    logging.info("photos: welcome=%s month=%s life=%s",
+                 bool(PHOTO_WELCOME), bool(PHOTO_MONTH), bool(PHOTO_LIFE))
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("lang", lang_cmd))
