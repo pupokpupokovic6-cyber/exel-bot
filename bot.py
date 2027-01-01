@@ -1890,7 +1890,7 @@ if plan in ("prompt", "batch"):
     await update.message.reply_text(t["prompt_pending_msg"])
 else:
     await update.message.reply_text(t["txid_accepted"])
-        for admin in ADMINS:
+for admin in ADMINS:
     try:
         if plan in ("prompt", "batch"):
             kb = InlineKeyboardMarkup([
