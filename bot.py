@@ -25,6 +25,8 @@ PHOTO_MONTH = os.getenv("PHOTO_MONTH", "AgACAgEAAxkBAAOiazaoStMahgvtYWplcDi5O48T
 PHOTO_LIFE = os.getenv("PHOTO_LIFE", "AgACAgEAAxkBAAOjazaoSqFAWAgjUL10s7NBewY1rdwAAh8Naxum6LlFI5Lc7KZYeSwBAAMCAAN3AAM9BA")
 PHOTO_UPGRADE = os.getenv("PHOTO_UPGRADE", PHOTO_MONTH)
 
+TERMS_URL = "https://telegra.ph/ShopExel--Terms-of-Service-01-01"
+
 PLANS = {"month": 30, "life": None, "upgrade": None}
 PRICE = {"month": 30, "life": 70, "upgrade": 35}
 REF_PCT = 0.10
@@ -60,6 +62,11 @@ PROMPTS = {
 
 TEXTS = {
     "en": {
+        "terms_gate": ("📄 <b>Terms of Service</b>\n\nBy using this bot you agree to the "
+            "Terms of Service.\nRead them before continuing."),
+        "terms_open_btn": "📄 Read Terms",
+        "terms_accept_btn": "✅ Accept",
+        "terms_declined": "You must accept the Terms to use the bot.",
         "welcome": ("🎄✨ <b>ShopExel</b> ✨\n\n"
             "👋 AI jailbreak prompts vault.\n"
             "🔓 Private channel with working prompts for every AI.\n\n"
@@ -68,6 +75,7 @@ TEXTS = {
         "profile_btn": "👤 Profile", "price_btn": "🛒 Price",
         "help_btn": "ℹ️ Help", "contact_btn": "💬 Contact",
         "back_btn": "🔙 Back", "prompts_btn": "📋 Prompts",
+        "terms_btn": "📄 Terms",
         "month_btn": "🔥 1 Month", "life_btn": "💎 Lifetime",
         "upgrade_btn": "⬆️ Upgrade — ${price}",
         "price_title": "🛒 <b>Price list</b>\n\nPick a plan or browse prompts:",
@@ -85,6 +93,7 @@ TEXTS = {
             "🟠 <b>BTC:</b>\n<code>{btc}</code>\n\n"
             "Other crypto? DM @shopexel.\nAfter paying tap <b>I paid</b> and send TxID."),
         "pay_i_paid": "✅ I paid",
+        "pay_btn_short": "💳 Pay",
         "txid_request": "📩 Send your TxID here.",
         "txid_accepted": "✅ TxID received. Wait for check.",
         "txid_cooldown": "⏳ Too fast. Try again in a minute.",
@@ -101,7 +110,7 @@ TEXTS = {
         "profile_sub_none": "❌ none", "profile_sub_life": "💎 lifetime",
         "profile_sub_days": "🔥 {days} d.", "profile_sub_expired": "⏰ expired",
         "profile_your_code": "🎟 Your code",
-        "profile_hint": "<i>Friend enters it in Profile → you get 10% of their purchase.</i>",
+        "profile_hint": "<i>Friend enters it in Profile → you get 10%.</i>",
         "ref_btn": "🎁 Referral",
         "ref_menu": ("🎁 <b>Referral</b>\n\nYour code: <code>{code}</code>\nInvited: <b>{inv}</b>\n\n"
             "<b>10%</b> of friend's purchase\nWithdraw from <b>${min}$</b> · DM <b>@shopexel</b>\n\n{status}"),
@@ -135,6 +144,7 @@ TEXTS = {
         "promo_btn": "🎟 Promo",
         "promo_active": "🎟 Promo: -{pct}%",
         "promo_enter": "✏️ Send your promo code here.",
+        "promo_enter_btn": "✏️ Enter promo",
         "promo_ok": "✅ Promo -{pct}% applied!",
         "promo_bad": "❌ Promo not found or expired.",
         "promo_had": "Promo already applied.",
@@ -147,6 +157,11 @@ TEXTS = {
         "promo_none": "No promos.",
     },
     "ru": {
+        "terms_gate": ("📄 <b>Условия использования</b>\n\n"
+            "Пользуясь ботом, вы соглашаетесь с условиями.\nПрочитайте перед продолжением."),
+        "terms_open_btn": "📄 Открыть условия",
+        "terms_accept_btn": "✅ Согласен",
+        "terms_declined": "Нужно принять условия, чтобы пользоваться ботом.",
         "welcome": ("🎄✨ <b>ShopExel</b> ✨\n\n"
             "👋 Ассистент по джейлбрейк-промптам.\n"
             "🔓 Приватный канал с рабочими промптами для всех ИИ.\n\n"
@@ -155,6 +170,7 @@ TEXTS = {
         "profile_btn": "👤 Профиль", "price_btn": "🛒 Прайс",
         "help_btn": "ℹ️ Помощь", "contact_btn": "💬 Владелец",
         "back_btn": "🔙 Назад", "prompts_btn": "📋 Промпты",
+        "terms_btn": "📄 Условия",
         "month_btn": "🔥 1 месяц", "life_btn": "💎 Навсегда",
         "upgrade_btn": "⬆️ Апгрейд — ${price}",
         "price_title": "🛒 <b>Прайс-лист</b>\n\nВыбери тариф или глянь промпты:",
@@ -172,6 +188,7 @@ TEXTS = {
             "🟠 <b>BTC:</b>\n<code>{btc}</code>\n\n"
             "Другая крипта? Пиши @shopexel.\nПосле оплаты жми <b>Я оплатил</b> и отправь TxID."),
         "pay_i_paid": "✅ Я оплатил",
+        "pay_btn_short": "💳 Оплатить",
         "txid_request": "📩 Отправь TxID сюда.",
         "txid_accepted": "✅ TxID получен. Жди проверки.",
         "txid_cooldown": "⏳ Слишком быстро. Через минуту.",
@@ -220,6 +237,7 @@ TEXTS = {
         "promo_btn": "🎟 Промокод",
         "promo_active": "🎟 Промокод: -{pct}%",
         "promo_enter": "✏️ Отправь промокод сюда.",
+        "promo_enter_btn": "✏️ Ввести промокод",
         "promo_ok": "✅ Промокод -{pct}% применён!",
         "promo_bad": "❌ Промокод не найден или истёк.",
         "promo_had": "Промокод уже применён.",
@@ -232,6 +250,11 @@ TEXTS = {
         "promo_none": "Промокодов нет.",
     },
     "es": {
+        "terms_gate": ("📄 <b>Términos de servicio</b>\n\nAl usar este bot aceptas los "
+            "términos de servicio.\nLéelos antes de continuar."),
+        "terms_open_btn": "📄 Leer términos",
+        "terms_accept_btn": "✅ Aceptar",
+        "terms_declined": "Debes aceptar los términos para usar el bot.",
         "welcome": ("🎄✨ <b>ShopExel</b> ✨\n\n"
             "👋 Asistente de prompts jailbreak.\n"
             "🔓 Canal privado con prompts para todas las IA.\n\n"
@@ -240,6 +263,7 @@ TEXTS = {
         "profile_btn": "👤 Perfil", "price_btn": "🛒 Precios",
         "help_btn": "ℹ️ Ayuda", "contact_btn": "💬 Dueño",
         "back_btn": "🔙 Volver", "prompts_btn": "📋 Prompts",
+        "terms_btn": "📄 Términos",
         "month_btn": "🔥 1 Mes", "life_btn": "💎 Vida",
         "upgrade_btn": "⬆️ Mejorar — ${price}",
         "price_title": "🛒 <b>Precios</b>\n\nElige plan o mira prompts:",
@@ -257,6 +281,7 @@ TEXTS = {
             "🟠 <b>BTC:</b>\n<code>{btc}</code>\n\n"
             "Otra cripto? @shopexel.\nPulsa <b>Pagué</b> y envía TxID."),
         "pay_i_paid": "✅ Pagué",
+        "pay_btn_short": "💳 Pagar",
         "txid_request": "📩 Envía tu TxID aquí.",
         "txid_accepted": "✅ TxID recibido. Espera revisión.",
         "txid_cooldown": "⏳ Demasiado rápido. Un minuto.",
@@ -305,6 +330,7 @@ TEXTS = {
         "promo_btn": "🎟 Promo",
         "promo_active": "🎟 Promo: -{pct}%",
         "promo_enter": "✏️ Envía tu código promo aquí.",
+        "promo_enter_btn": "✏️ Introducir promo",
         "promo_ok": "✅ ¡Promo -{pct}% aplicada!",
         "promo_bad": "❌ Promo no encontrada o expirada.",
         "promo_had": "Promo ya aplicada.",
@@ -317,6 +343,10 @@ TEXTS = {
         "promo_none": "Sin promos.",
     },
     "zh": {
+        "terms_gate": ("📄 <b>服务条款</b>\n\n使用本机器人即表示您同意服务条款。\n继续前请阅读。"),
+        "terms_open_btn": "📄 查看条款",
+        "terms_accept_btn": "✅ 同意",
+        "terms_declined": "必须同意条款才能使用机器人。",
         "welcome": ("🎄✨ <b>ShopExel</b> ✨\n\n"
             "👋 AI 越狱提示词助手。\n"
             "🔓 私密频道，全部热门 AI 提示词。\n\n"
@@ -325,6 +355,7 @@ TEXTS = {
         "profile_btn": "👤 个人", "price_btn": "🛒 价格",
         "help_btn": "ℹ️ 帮助", "contact_btn": "💬 卖家",
         "back_btn": "🔙 返回", "prompts_btn": "📋 提示词",
+        "terms_btn": "📄 条款",
         "month_btn": "🔥 1 个月", "life_btn": "💎 永久",
         "upgrade_btn": "⬆️ 升级 — ${price}",
         "price_title": "🛒 <b>价格表</b>\n\n选择套餐或查看提示词：",
@@ -342,6 +373,7 @@ TEXTS = {
             "🟠 <b>BTC:</b>\n<code>{btc}</code>\n\n"
             "其他币种? @shopexel。\n点击 <b>我已支付</b> 并发送 TxID。"),
         "pay_i_paid": "✅ 我已支付",
+        "pay_btn_short": "💳 支付",
         "txid_request": "📩 请发送 TxID。",
         "txid_accepted": "✅ 已收到 TxID，等待检查。",
         "txid_cooldown": "⏳ 太快了，一分钟后再试。",
@@ -387,6 +419,7 @@ TEXTS = {
         "promo_btn": "🎟 优惠码",
         "promo_active": "🎟 优惠码: -{pct}%",
         "promo_enter": "✏️ 请发送优惠码。",
+        "promo_enter_btn": "✏️ 输入优惠码",
         "promo_ok": "✅ 优惠码 -{pct}% 已使用！",
         "promo_bad": "❌ 优惠码无效或已过期。",
         "promo_had": "已使用优惠码。",
@@ -443,7 +476,8 @@ def init():
                   "user_id BIGINT PRIMARY KEY, lang TEXT, username TEXT, "
                   "first_name TEXT, started_at TEXT, ref_code TEXT, ref_by BIGINT, "
                   "pending_action TEXT, pending_plan TEXT, "
-                  "promo_code TEXT, promo_pct INTEGER DEFAULT 0)")
+                  "promo_code TEXT, promo_pct INTEGER DEFAULT 0, "
+                  "terms_accepted BOOLEAN DEFAULT FALSE)")
         c.execute("CREATE TABLE IF NOT EXISTS refcodes("
                   "code TEXT PRIMARY KEY, owner_id BIGINT, created_at TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS ref_earn("
@@ -453,7 +487,8 @@ def init():
                   "id SERIAL PRIMARY KEY, user_id BIGINT, username TEXT, "
                   "plan TEXT, txid TEXT, status TEXT, created_at TEXT, price REAL, promo TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS promos("
-                  "code TEXT PRIMARY KEY, pct INTEGER, uses_left INTEGER, expires_at TEXT, created_at TEXT)")
+                  "code TEXT PRIMARY KEY, pct INTEGER, uses_left INTEGER, "
+                  "expires_at TEXT, created_at TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS bot_state("
                   "key TEXT PRIMARY KEY, value TEXT)")
         for ddl in (
@@ -466,6 +501,7 @@ def init():
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_plan TEXT",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS promo_code TEXT",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS promo_pct INTEGER DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted BOOLEAN DEFAULT FALSE",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS price REAL",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo TEXT",
             "ALTER TABLE subs ADD COLUMN IF NOT EXISTS activated_at TEXT",
@@ -515,6 +551,11 @@ def get_lang(uid):
 def set_lang(uid, lang):
     with conn() as c:
         c.execute("UPDATE users SET lang=%s WHERE user_id=%s", (lang, uid))
+
+
+def accept_terms(uid):
+    with conn() as c:
+        c.execute("UPDATE users SET terms_accepted=TRUE WHERE user_id=%s", (uid,))
 
 
 def ensure_ref_code(uid):
@@ -586,9 +627,7 @@ def user_promo_pct(uid):
 def calc_price(plan, uid):
     base = PRICE.get(plan, 0)
     pct = user_promo_pct(uid)
-    if pct <= 0:
-        return base
-    return round(base * (100 - pct) / 100)
+    return round(base * (100 - pct) / 100) if pct > 0 else base
 
 
 def promo_line(lang, uid):
@@ -618,6 +657,14 @@ def lang_kb():
          InlineKeyboardButton("🇪🇸 Español", callback_data="lang_es")],
         [InlineKeyboardButton("🇨🇳 中文", callback_data="lang_zh"),
          InlineKeyboardButton("🇷🇺 Русский", callback_data="lang_ru")],
+    ])
+
+
+def terms_kb(lang):
+    t = TEXTS[lang]
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(t["terms_open_btn"], url=TERMS_URL)],
+        [InlineKeyboardButton(t["terms_accept_btn"], callback_data="accept_terms")],
     ])
 
 
@@ -672,7 +719,8 @@ def profile_kb(lang, uid):
     if upgrade_eligible(uid):
         rows.append([InlineKeyboardButton(t["upgrade_btn"].format(price=calc_price("upgrade", uid)),
                                           callback_data="upgrade")])
-    rows.append([InlineKeyboardButton(t["back_btn"], callback_data="menu")])
+    rows.append([InlineKeyboardButton(t["terms_btn"], url=TERMS_URL),
+                 InlineKeyboardButton(t["back_btn"], callback_data="menu")])
     return InlineKeyboardMarkup(rows)
 
 
@@ -687,7 +735,7 @@ def ref_kb(lang):
 def promo_user_kb(lang):
     t = TEXTS[lang]
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton(t["promo_enter"].split(" ", 1)[1], callback_data="promo_enter")],
+        [InlineKeyboardButton(t["promo_enter_btn"], callback_data="promo_enter")],
         [InlineKeyboardButton(t["back_btn"], callback_data="profile")],
     ])
 
@@ -724,7 +772,7 @@ def cat_text(lang, key):
 def card_kb(lang, plan):
     t = TEXTS[lang]
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("💳 Pay", callback_data=f"pay_{plan}")],
+        [InlineKeyboardButton(t["pay_btn_short"], callback_data=f"pay_{plan}")],
         [InlineKeyboardButton(t["back_btn"], callback_data="price")],
     ])
 
@@ -787,9 +835,7 @@ async def render(q, text, kb, photo=None):
     try:
         if photo and m.photo:
             await q.edit_message_media(
-                InputMediaPhoto(photo, caption=text, parse_mode="HTML"),
-                reply_markup=kb
-            )
+                InputMediaPhoto(photo, caption=text, parse_mode="HTML"), reply_markup=kb)
             return
         if not photo and (m.photo or m.caption):
             await q.edit_message_caption(caption=text, reply_markup=kb, parse_mode="HTML")
@@ -810,11 +856,21 @@ async def send_welcome(bot, chat_id, uid, lang):
                          reply_markup=main_kb(lang, uid), parse_mode="HTML")
 
 
+async def send_terms_gate(bot, chat_id, uid):
+    lang = get_lang(uid)
+    t = TEXTS[lang]
+    await bot.send_message(chat_id, t["terms_gate"], reply_markup=terms_kb(lang),
+                           parse_mode="HTML")
+
+
 async def start(update: Update, ctx):
     register_user(update.effective_user)
     uid = update.effective_user.id
     u = get_user(uid)
-    if not u or not u["lang"]:
+    if not u or not u["terms_accepted"]:
+        await send_terms_gate(ctx.bot, update.message.chat_id, uid)
+        return
+    if not u["lang"]:
         await update.message.reply_text(TEXTS["en"]["lang_start"], reply_markup=lang_kb())
         return
     await send_welcome(ctx.bot, update.message.chat_id, uid, u["lang"])
@@ -822,17 +878,22 @@ async def start(update: Update, ctx):
 
 async def lang_cmd(update: Update, ctx):
     register_user(update.effective_user)
-    await update.message.reply_text(TEXTS[get_lang(update.effective_user.id)]["lang_prompt"],
-                                    reply_markup=lang_kb())
+    uid = update.effective_user.id
+    if not get_user(uid)["terms_accepted"]:
+        await send_terms_gate(ctx.bot, update.message.chat_id, uid)
+        return
+    await update.message.reply_text(TEXTS[get_lang(uid)]["lang_prompt"], reply_markup=lang_kb())
 
 
 async def profile_cmd(update: Update, ctx):
     register_user(update.effective_user)
     uid = update.effective_user.id
+    if not get_user(uid)["terms_accepted"]:
+        await send_terms_gate(ctx.bot, update.message.chat_id, uid)
+        return
     lang = get_lang(uid)
     await update.message.reply_text(profile_text(uid, lang),
-                                    reply_markup=profile_kb(lang, uid),
-                                    parse_mode="HTML")
+                                    reply_markup=profile_kb(lang, uid), parse_mode="HTML")
 
 
 async def status_cmd(update: Update, ctx):
@@ -870,10 +931,28 @@ async def on_button(update: Update, ctx):
     uid = q.from_user.id
     data = q.data
 
+    if data == "accept_terms":
+        accept_terms(uid)
+        u = get_user(uid)
+        if not u["lang"]:
+            await render(q, TEXTS["en"]["lang_start"], lang_kb())
+        else:
+            await render(q, TEXTS[u["lang"]]["welcome"], main_kb(u["lang"], uid), PHOTO_WELCOME)
+        return
+
     if data.startswith("lang_"):
         lang = data.split("_", 1)[1]
         set_lang(uid, lang)
+        u = get_user(uid)
+        if not u["terms_accepted"]:
+            await render(q, TEXTS[lang]["terms_gate"], terms_kb(lang))
+            return
         await render(q, TEXTS[lang]["welcome"], main_kb(lang, uid), PHOTO_WELCOME)
+        return
+
+    u = get_user(uid)
+    if not u or not u["terms_accepted"]:
+        await render(q, TEXTS[get_lang(uid)]["terms_gate"], terms_kb(get_lang(uid)))
         return
 
     lang = get_lang(uid)
@@ -899,10 +978,8 @@ async def on_button(update: Update, ctx):
             c.execute("UPDATE users SET pending_action='ref' WHERE user_id=%s", (uid,))
         await render(q, t["ref_enter"], ref_kb(lang))
     elif data == "promo_menu":
-        if user_promo_pct(uid) > 0:
-            txt = t["promo_active"].format(pct=user_promo_pct(uid))
-        else:
-            txt = t["promo_enter"]
+        txt = (t["promo_active"].format(pct=user_promo_pct(uid))
+               if user_promo_pct(uid) > 0 else t["promo_enter"])
         await render(q, txt, promo_user_kb(lang))
     elif data == "promo_enter":
         with conn() as c:
@@ -919,23 +996,23 @@ async def on_button(update: Update, ctx):
         await render(q, cat_text(lang, key), kb)
     elif data == "buy_month":
         p = calc_price("month", uid)
-        txt = t["month_card"].format(price=p, promo=promo_line(lang, uid))
-        await render(q, txt, card_kb(lang, "month"), PHOTO_MONTH)
+        await render(q, t["month_card"].format(price=p, promo=promo_line(lang, uid)),
+                     card_kb(lang, "month"), PHOTO_MONTH)
     elif data == "buy_life":
         p = calc_price("life", uid)
-        txt = t["life_card"].format(price=p, promo=promo_line(lang, uid))
-        await render(q, txt, card_kb(lang, "life"), PHOTO_LIFE)
+        await render(q, t["life_card"].format(price=p, promo=promo_line(lang, uid)),
+                     card_kb(lang, "life"), PHOTO_LIFE)
     elif data == "upgrade":
         if not upgrade_eligible(uid):
             await render(q, t["upgrade_not_available"], profile_kb(lang, uid))
             return
         p = calc_price("upgrade", uid)
         kb = InlineKeyboardMarkup([
-            [InlineKeyboardButton("💳 Pay", callback_data="pay_upgrade")],
+            [InlineKeyboardButton(t["pay_btn_short"], callback_data="pay_upgrade")],
             [InlineKeyboardButton(t["back_btn"], callback_data="profile")],
         ])
-        txt = t["upgrade_card"].format(price=p, promo=promo_line(lang, uid))
-        await render(q, txt, kb, PHOTO_UPGRADE)
+        await render(q, t["upgrade_card"].format(price=p, promo=promo_line(lang, uid)),
+                     kb, PHOTO_UPGRADE)
     elif data.startswith("pay_"):
         plan = data.split("_", 1)[1]
         p = calc_price(plan, uid)
@@ -949,8 +1026,11 @@ async def on_button(update: Update, ctx):
                       (plan, uid))
         await q.message.chat.send_message(t["txid_request"])
     elif data == "help":
-        await render(q, t["help_text"],
-                     InlineKeyboardMarkup([[InlineKeyboardButton(t["back_btn"], callback_data="menu")]]))
+        kb = InlineKeyboardMarkup([
+            [InlineKeyboardButton(t["terms_btn"], url=TERMS_URL)],
+            [InlineKeyboardButton(t["back_btn"], callback_data="menu")],
+        ])
+        await render(q, t["help_text"], kb)
     elif data == "menu":
         await render(q, t["welcome"], main_kb(lang, uid), PHOTO_WELCOME)
     elif data == "admin_menu":
@@ -973,15 +1053,13 @@ async def on_button(update: Update, ctx):
     elif data == "admin_subs":
         with conn() as c:
             rows = c.execute("SELECT * FROM subs").fetchall()
-        txt = "\n".join(
-            f'{r["user_id"]} @{r["username"]} {r["plan"]} until {r["expires_at"] or "∞"}'
-            for r in rows) or "Empty."
+        txt = "\n".join(f'{r["user_id"]} @{r["username"]} {r["plan"]} until {r["expires_at"] or "∞"}'
+                        for r in rows) or "Empty."
         await render(q, txt[:4000], admin_kb())
     elif data == "admin_payouts":
         with conn() as c:
-            rows = c.execute(
-                "SELECT owner_id, COALESCE(SUM(amount),0) s FROM ref_earn "
-                "GROUP BY owner_id ORDER BY s DESC LIMIT 15").fetchall()
+            rows = c.execute("SELECT owner_id, COALESCE(SUM(amount),0) s FROM ref_earn "
+                             "GROUP BY owner_id ORDER BY s DESC LIMIT 15").fetchall()
         if not rows:
             await render(q, "Empty.", admin_kb())
             return
@@ -989,8 +1067,8 @@ async def on_button(update: Update, ctx):
         kb_rows = []
         for r in rows:
             owner = r["owner_id"]
-            u = get_user(owner)
-            uname = f"@{u['username']}" if u and u["username"] else str(owner)
+            uu = get_user(owner)
+            uname = f"@{uu['username']}" if uu and uu["username"] else str(owner)
             lines.append(f"{uname} — <b>${round(r['s'],2)}</b>")
             kb_rows.append([InlineKeyboardButton(f"🧹 Reset {uname}", callback_data=f"refreset_{owner}")])
         kb_rows.append([InlineKeyboardButton("🔙 Admin", callback_data="admin_menu")])
@@ -1006,10 +1084,9 @@ async def on_button(update: Update, ctx):
         await render(q, "🧹 All ref balances reset.", admin_kb())
     elif data == "admin_refhist":
         with conn() as c:
-            rows = c.execute(
-                "SELECT e.owner_id, e.buyer_id, e.plan, e.amount, e.at, u.username AS bu "
-                "FROM ref_earn e LEFT JOIN users u ON u.user_id=e.buyer_id "
-                "ORDER BY e.id DESC LIMIT 20").fetchall()
+            rows = c.execute("SELECT e.owner_id, e.buyer_id, e.plan, e.amount, e.at, u.username AS bu "
+                             "FROM ref_earn e LEFT JOIN users u ON u.user_id=e.buyer_id "
+                             "ORDER BY e.id DESC LIMIT 20").fetchall()
         if not rows:
             txt = "No history."
         else:
@@ -1057,9 +1134,9 @@ async def on_button(update: Update, ctx):
         lines = [t["promo_list_title"] + "\n"]
         kb_rows = []
         for r in rows:
-            u = "∞" if r["uses_left"] is None else r["uses_left"]
+            uu = "∞" if r["uses_left"] is None else r["uses_left"]
             e = r["expires_at"] or "∞"
-            lines.append(f'<code>{r["code"]}</code> · -{r["pct"]}% · uses {u} · until {e}')
+            lines.append(f'<code>{r["code"]}</code> · -{r["pct"]}% · uses {uu} · until {e}')
             kb_rows.append([InlineKeyboardButton(f"🗑 {r['code']}", callback_data=f"promodel_{r['code']}")])
         kb_rows.append([InlineKeyboardButton("🔙 Admin", callback_data="admin_promo")])
         await render(q, "\n".join(lines), InlineKeyboardMarkup(kb_rows))
@@ -1186,6 +1263,12 @@ async def on_text(update: Update, ctx):
     text = update.message.text.strip()
     up = text.upper()
     uid = update.effective_user.id
+    u = get_user(uid)
+    if not u:
+        return
+    if not u["terms_accepted"]:
+        await send_terms_gate(ctx.bot, update.message.chat_id, uid)
+        return
     lang = get_lang(uid)
     t = TEXTS[lang]
 
@@ -1239,33 +1322,26 @@ async def on_text(update: Update, ctx):
             await update.message.reply_text(t["ref_not_found"])
         return
 
-    # admin promo creation (USES DAYS)
     if uid in ADMINS and ctx.user_data.get("promo_new_pct"):
         parts = text.split()
-        if len(parts) != 2:
-            await update.message.reply_text(t["promo_admin_bad"])
-            return
-        try:
-            uses = int(parts[0])
-            days = int(parts[1])
-        except ValueError:
-            await update.message.reply_text(t["promo_admin_bad"])
-            return
-        pct = ctx.user_data.pop("promo_new_pct")
-        code = "PROMO-" + secrets.token_hex(3).upper()
-        uses_left = None if uses <= 0 else uses
-        expires = (datetime.utcnow() + timedelta(days=days)).isoformat() if days > 0 else None
-        with conn() as c:
-            c.execute("INSERT INTO promos(code, pct, uses_left, expires_at, created_at) "
-                      "VALUES (%s,%s,%s,%s,%s)",
-                      (code, pct, uses_left, expires, datetime.utcnow().isoformat()))
-        await update.message.reply_text(
-            t["promo_admin_created"].format(code=code, pct=pct, uses=uses or "∞", days=days or "∞"),
-            parse_mode="HTML")
-        return
-
-    u = get_user(uid)
-    if not u:
+        if len(parts) == 2:
+            try:
+                uses = int(parts[0]); days = int(parts[1])
+                pct = ctx.user_data.pop("promo_new_pct")
+                code = "PROMO-" + secrets.token_hex(3).upper()
+                uses_left = None if uses <= 0 else uses
+                expires = (datetime.utcnow() + timedelta(days=days)).isoformat() if days > 0 else None
+                with conn() as c:
+                    c.execute("INSERT INTO promos(code, pct, uses_left, expires_at, created_at) "
+                              "VALUES (%s,%s,%s,%s,%s)",
+                              (code, pct, uses_left, expires, datetime.utcnow().isoformat()))
+                await update.message.reply_text(
+                    t["promo_admin_created"].format(code=code, pct=pct, uses=uses or "∞", days=days or "∞"),
+                    parse_mode="HTML")
+                return
+            except ValueError:
+                pass
+        await update.message.reply_text(t["promo_admin_bad"])
         return
 
     if u["pending_action"] == "promo":
@@ -1476,11 +1552,9 @@ async def send_user(update: Update, ctx):
     args = list(ctx.args or [])
     reply = update.message.reply_to_message
     if reply and args:
-        target = args[0]
-        inline_text = " ".join(args[1:]).strip() or None
+        target = args[0]; inline_text = " ".join(args[1:]).strip() or None
     elif len(args) >= 2:
-        target = args[0]
-        inline_text = " ".join(args[1:]).strip()
+        target = args[0]; inline_text = " ".join(args[1:]).strip()
     else:
         await update.message.reply_text(
             "📩 Usage:\n• <code>/send @user text</code>\n• reply + <code>/send @user</code>",
