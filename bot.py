@@ -899,7 +899,6 @@ def main_kb(lang, uid):
     t = TEXTS[lang]
     rows = [
         [InlineKeyboardButton(t["profile_btn"], callback_data="profile"), InlineKeyboardButton(t["price_btn"], callback_data="price")],
-        [InlineKeyboardButton(t["prompts_btn"], callback_data="prompts_menu"), InlineKeyboardButton(t["cart_btn"], callback_data="cart")],
         [InlineKeyboardButton(t["help_btn"], callback_data="help"), InlineKeyboardButton(t["contact_btn"], url="https://t.me/shopexel")],
     ]
     if uid in ADMINS:
