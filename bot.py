@@ -1307,30 +1307,21 @@ async def on_button(update: Update, ctx):
         txt, kb = cart_text_and_kb(uid, lang)
         await render(q, txt, kb)
     elif data == "cartcheckout":
-        items = get_cart(uid)
-        if not items:
-            await render(q, t["cart_empty"], InlineKeyboardMarkup([[InlineKeyboardButton(t["back_btn"], callback_data="price")]]))
-            return
-        sub, disc, total, d = cart_calc(uid, items)
-        now = datetime.utcnow()
-        promo = u["promo_code"] or ""
-        with conn() as c:
-            cur = c.execute("INSERT INTO orders(user_id, username, plan, txid, status, created_at, price, promo, prompt_name) VALUES (%s,%s,%s,%s,'pending',%s,%s,%s,%s) RETURNING id",
-                            (uid, update.effective_user.username if update.effective_user else u["username"], "batch", "cart", now.isoformat(), total, promo, json.dumps(items)))
-            oid = cur.fetchone()["id"]
-            for name in items:
-                c.execute("INSERT INTO purchases(user_id, order_id, kind, prompt_name, status, created_at) VALUES (%s,%s,'prompt',%s,'pending',%s)", (uid, oid, name, now.isoformat()))
-        save_cart(uid, [])
-        await q.message.chat.send_message(t["cart_checkout_pending"])
-        for admin in ADMINS:
-            try:
-                kb = InlineKeyboardMarkup([
-                    [InlineKeyboardButton(f"📩 Reply #{oid}", callback_data=f"ordreply_{oid}")],
-                    [InlineKeyboardButton(f"❌ Reject #{oid}", callback_data=f"reject_{oid}")],
-                ])
-                await ctx.bot.send_message(admin, f"🆕 <b>Cart order #{oid}</b>\nUser: @{u['username']} ({uid})\nItems: {', '.join(items)}\nTotal: <b>${total}</b>", reply_markup=kb, parse_mode="HTML")
-            except Exception:
-                pass
+    items = get_cart(uid)
+    if not items:
+        await render(q, t["cart_empty"], InlineKeyboardMarkup([
+            [InlineKeyboardButton(t["back_btn"], callback_data="price")]]))
+        return
+    sub, disc, total, d = cart_calc(uid, items)
+    txt = t["pay_text"].format(
+        price=total,
+        usdt_trc=PAYMENT["usdt_trc"],
+        usdt_bep=PAYMENT["usdt_bep"],
+        btc=PAYMENT["btc"],
+    )
+    await q.message.chat.send_message(
+        txt, reply_markup=pay_kb(lang, "batch"), parse_mode="HTML"
+    )
     elif data.startswith("prview_"):
         pid = int(data.split("_", 1)[1])
         with conn() as c:
@@ -1874,30 +1865,54 @@ async def on_text(update: Update, ctx):
                 pass
         set_state("last_txid_at", now.isoformat())
         plan = u["pending_plan"] or "month"
-        pname = u["pending_prompt"] if plan == "prompt" else None
-        price = apply_promo(prompt_price(pname), uid) if pname else calc_price(plan, uid)
-        promo = u["promo_code"] or ""
-        with conn() as c:
-            c.execute("UPDATE users SET pending_action=NULL, pending_plan=NULL, pending_prompt=NULL WHERE user_id=%s", (uid,))
-            cur = c.execute("INSERT INTO orders(user_id, username, plan, txid, status, created_at, price, promo, prompt_name) VALUES (%s,%s,%s,%s,'pending',%s,%s,%s,%s) RETURNING id",
-                            (uid, update.effective_user.username, plan, text, now.isoformat(), price, promo, pname))
-            oid = cur.fetchone()["id"]
-            if plan == "prompt":
-                c.execute("INSERT INTO purchases(user_id, order_id, kind, prompt_name, status, created_at) VALUES (%s,%s,'prompt',%s,'pending',%s)", (uid, oid, pname, now.isoformat()))
-        if plan == "prompt":
-            await update.message.reply_text(t["prompt_pending_msg"])
-        else:
-            await update.message.reply_text(t["txid_accepted"])
+pname = u["pending_prompt"] if plan == "prompt" else None
+items = get_cart(uid) if plan == "batch" else []
+if plan == "batch":
+    sub, disc, price, d = cart_calc(uid, items)
+    pname = json.dumps(items)
+elif plan == "prompt":
+    price = apply_promo(prompt_price(pname), uid)
+else:
+    price = calc_price(plan, uid)
+promo = u["promo_code"] or ""
+with conn() as c:
+    c.execute("UPDATE users SET pending_action=NULL, pending_plan=NULL, pending_prompt=NULL WHERE user_id=%s", (uid,))
+    cur = c.execute("INSERT INTO orders(user_id, username, plan, txid, status, created_at, price, promo, prompt_name) VALUES (%s,%s,%s,%s,'pending',%s,%s,%s,%s) RETURNING id",
+                    (uid, update.effective_user.username, plan, text, now.isoformat(), price, promo, pname))
+    oid = cur.fetchone()["id"]
+    if plan == "prompt":
+        c.execute("INSERT INTO purchases(user_id, order_id, kind, prompt_name, status, created_at) VALUES (%s,%s,'prompt',%s,'pending',%s)", (uid, oid, pname, now.isoformat()))
+    elif plan == "batch":
+        for name in items:
+            c.execute("INSERT INTO purchases(user_id, order_id, kind, prompt_name, status, created_at) VALUES (%s,%s,'prompt',%s,'pending',%s)", (uid, oid, name, now.isoformat()))
+        c.execute("UPDATE users SET cart=NULL WHERE user_id=%s", (uid,))
+if plan in ("prompt", "batch"):
+    await update.message.reply_text(t["prompt_pending_msg"])
+else:
+    await update.message.reply_text(t["txid_accepted"])
         for admin in ADMINS:
-            try:
-                if plan == "prompt":
-                    kb = InlineKeyboardMarkup([[InlineKeyboardButton(f"📩 Reply #{oid}", callback_data=f"ordreply_{oid}")], [InlineKeyboardButton(f"❌ Reject #{oid}", callback_data=f"reject_{oid}")]])
-                else:
-                    kb = InlineKeyboardMarkup([[InlineKeyboardButton(f"✅ M#{oid}", callback_data=f"grant_month_{oid}"), InlineKeyboardButton(f"✅ L#{oid}", callback_data=f"grant_life_{oid}")], [InlineKeyboardButton(f"❌ Reject #{oid}", callback_data=f"reject_{oid}")]])
-                await ctx.bot.send_message(admin, f"🆕 <b>Order #{oid}</b>\nUser: @{update.effective_user.username} ({uid})\nItem: <b>{pname or plan}</b> · Price: <b>${price}</b>" + (f" · promo {promo}" if promo else "") + f"\nTxID: <code>{text}</code>", reply_markup=kb, parse_mode="HTML")
-            except Exception:
-                pass
-        return
+    try:
+        if plan in ("prompt", "batch"):
+            kb = InlineKeyboardMarkup([
+                [InlineKeyboardButton(f"📩 Reply #{oid}", callback_data=f"ordreply_{oid}")],
+                [InlineKeyboardButton(f"❌ Reject #{oid}", callback_data=f"reject_{oid}")],
+            ])
+        else:
+            kb = InlineKeyboardMarkup([
+                [InlineKeyboardButton(f"✅ M#{oid}", callback_data=f"grant_month_{oid}"),
+                 InlineKeyboardButton(f"✅ L#{oid}", callback_data=f"grant_life_{oid}")],
+                [InlineKeyboardButton(f"❌ Reject #{oid}", callback_data=f"reject_{oid}")],
+            ])
+        await ctx.bot.send_message(
+            admin,
+            f"🆕 <b>Order #{oid}</b>\nUser: @{update.effective_user.username} ({uid})\n"
+            f"Item: <b>{pname or plan}</b> · Price: <b>${price}</b>"
+            + (f" · promo {promo}" if promo else "")
+            + f"\nTxID: <code>{text}</code>",
+            reply_markup=kb, parse_mode="HTML")
+    except Exception:
+        pass
+return
 
 
 async def kick_expired(ctx):
