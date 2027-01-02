@@ -147,6 +147,11 @@ async def run():
     await b.shop_button(q,ctx,77,f"decline:{repeat}:{b.token_for(get(repeat))}")
     assert get(repeat)["status"]=="rejected"
     assert b.tr("ru","denied") in fake.sent[-1]
+    assert not b.record_vote(2,oid,1)
+    assert b.record_vote(1,oid,-1)
+    assert not b.record_vote(1,oid,1)
+    assert not b.record_vote(4,pending,1)
+    print("PASS: one vote per delivered order")
     print("PASS: TRON, callbacks, queue, orders, RPC timeout")
     print("PASS: basket, amount, token, time, recipient, admin, retry, duplicate, timeout, referral and code")
 

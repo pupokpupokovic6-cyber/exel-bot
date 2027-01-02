@@ -1281,6 +1281,12 @@ async def on_button(update: Update, ctx):
             or data.startswith("ordreply_")):
         if uid not in ADMINS:
             return
+    if data.startswith("vote:"):
+        _, oid, score = data.split(":")
+        if record_vote(uid, int(oid), int(score)):
+            await q.edit_message_text(tr(lang,"thanks"),reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton(tr(lang,"dm"),url="https://t.me/shopexel")]]) if score=="-1" else None)
+        return
     if ":" in data and data.split(":")[0] in {
         "deny","decline","net","tx","manual","credit","hold","accept","retry","asset","save","langfile","assets","queue"
     }:
@@ -2095,6 +2101,32 @@ for state in ("review","verified","delivery_error"):
     SHOP_COPY[state] = SHOP_COPY["manual"]
 
 
+SHOP_COPY.update({
+    "alt": ("💬 Хочешь оплатить другой криптовалютой?","💬 Prefer another cryptocurrency?","💬 ¿Prefieres pagar con otra criptomoneda?","💬 想用其他加密货币付款？"),
+    "contact": ("Напиши @shopexel номер заказа, монету и сеть. Я пришлю сумму и адрес для перевода.","Send @shopexel your order number, coin and network. I’ll reply with the amount and address.","Envía a @shopexel el número de pedido, la moneda y la red. Te enviaré el importe y la dirección.","请将订单号、币种和网络发给 @shopexel。我会回复付款金额和地址。"),
+    "dm": ("💬 Написать продавцу ↗","💬 Message seller ↗","💬 Escribir al vendedor ↗","💬 联系卖家 ↗"),
+    "tip": ("Выбери сеть, чтобы увидеть адрес и сумму перевода.","Choose a network to see the address and amount.","Elige una red para ver la dirección y el importe.","选择网络后即可查看地址和转账金额。"),
+    "feedback": ("⭐ Как прошла покупка?","⭐ How was your purchase?","⭐ ¿Qué tal tu compra?","⭐ 这次购物体验如何？"),
+    "thanks": ("Спасибо за оценку!","Thanks for your feedback!","¡Gracias por tu valoración!","感谢评价！"),
+    "good": ("👍 Всё отлично","👍 Great","👍 Todo bien","👍 满意"),
+    "bad": ("👎 Есть проблема","👎 Had a problem","👎 Hubo un problema","👎 有问题"),
+})
+
+
+def feedback_kb(lang, oid):
+    return keyboard([[(tr(lang,"good"),f"vote:{oid}:1"),(tr(lang,"bad"),f"vote:{oid}:-1")]])
+
+
+def record_vote(uid, oid, score):
+    if score not in (-1, 1):
+        return False
+    with conn() as c:
+        return bool(c.execute("""INSERT INTO reviews(user_id,rating,at,order_id)
+            SELECT user_id,%s,%s,id FROM orders WHERE id=%s AND user_id=%s AND status='granted'
+            ON CONFLICT(order_id) DO NOTHING RETURNING id""",
+            (score,datetime.utcnow().isoformat(),oid,uid)).fetchone())
+
+
 def tr(lang, key):
     return SHOP_COPY[key][("ru","en","es","zh").index(lang)]
 
@@ -2111,6 +2143,8 @@ def utc():
 
 def payment_init():
     with conn() as c:
+        c.execute("ALTER TABLE reviews ADD COLUMN IF NOT EXISTS order_id INTEGER")
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS reviews_per_order ON reviews(order_id)")
         c.execute("""
             CREATE TABLE IF NOT EXISTS materials(
                 product TEXT, language TEXT, document TEXT NOT NULL, instruction TEXT NOT NULL,
@@ -2193,8 +2227,13 @@ async def checkout(q, user, plan, name, lang):
     if os.getenv("BTC_ADDRESS"):
         buttons.append([("₿ Bitcoin", f"net:{oid}:BTC")])
     item = name if plan == "prompt" else tr(lang,plan)
-    await q.message.reply_text(f"🛍 {tr(lang,'order')} #{oid}\n📦 {item}\n💰 ${price}\n\n🌐 {tr(lang,'network')}",
-                               reply_markup=keyboard(buttons))
+    rows = list(keyboard(buttons).inline_keyboard)
+    rows.append([InlineKeyboardButton(tr(lang,"dm"),url="https://t.me/shopexel")])
+    await q.message.reply_text(
+        f"🛍 <b>{tr(lang,'order')} #{oid}</b>\n📦 {escape(item)}\n💰 <b>${price}</b>\n\n"
+        f"🌐 <b>{tr(lang,'network')}</b>\n{tr(lang,'tip')}\n\n"
+        f"<b>{tr(lang,'alt')}</b>\n{tr(lang,'contact')}",
+        parse_mode="HTML", reply_markup=InlineKeyboardMarkup(rows))
 
 
 def read_order(c, oid, lock=False):
@@ -2351,6 +2390,12 @@ async def deliver(bot, oid):
         return
     with conn() as c:
         c.execute("UPDATE orders SET status='granted' WHERE id=%s", (oid,))
+    lang = o["language"]
+    try:
+        await bot.send_message(uid, f"#{oid} · "+tr(lang,"feedback"), reply_markup=feedback_kb(lang,oid))
+    except Exception as exc:
+        logging.warning("Feedback #%s: %s", oid, type(exc).__name__)
+
 
 
 async def card(bot, admin, o):
