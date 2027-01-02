@@ -1288,7 +1288,7 @@ async def on_button(update: Update, ctx):
                 [InlineKeyboardButton(tr(lang,"dm"),url="https://t.me/shopexel")]]) if score=="-1" else None)
         return
     if ":" in data and data.split(":")[0] in {
-        "deny","decline","net","tx","manual","credit","hold","accept","retry","asset","save","langfile","assets","queue"
+        "deny","decline","stars","net","tx","manual","credit","hold","accept","retry","asset","save","langfile","assets","queue"
     }:
         await shop_button(q, ctx, uid, data)
         return
@@ -2141,8 +2141,105 @@ def utc():
     return datetime.now(timezone.utc)
 
 
+from decimal import Decimal, ROUND_CEILING
+from telegram import LabeledPrice
+from telegram.ext import PreCheckoutQueryHandler
+
+SHOP_COPY.update({
+    "stars": ("Оплатить","Pay","Pagar","支付"),
+    "expired": ("Счёт устарел. Открой товар заново.","Invoice expired. Reopen the product.","Factura vencida. Abre el producto de nuevo.","账单已过期，请重新打开商品。"),
+    "receipt": ("✅ Оплачено. Готовим заказ.","✅ Paid. Preparing your order.","✅ Pago recibido. Preparando tu pedido.","✅ 已付款，正在准备订单。"),
+    "support": ("По вопросам оплаты отправь номер заказа @shopexel","For payment help send your order number to @shopexel","Para consultas sobre pagos envía tu número de pedido a @shopexel","付款问题请将订单号发送给 @shopexel"),
+    "method": ("Выбери способ оплаты","Choose a payment method","Elige el método de pago","选择付款方式"),
+})
+
+
+SHOP_COPY["stars_pending"] = ("Ожидает оплаты","Awaiting payment","Pendiente de pago","等待付款")
+SHOP_COPY["star_error"] = SHOP_COPY["manual"]
+
+
+def stars_total(price):
+    return int((Decimal(str(price))*80).to_integral_value(rounding=ROUND_CEILING))
+
+
+async def invoice(q, uid, oid):
+    with conn() as c:
+        o = read_order(c, oid, True)
+        if not o or o["user_id"] != uid or o["status"] not in ("invoice","stars"):
+            return
+        lang = o["language"]
+        amount = o["stars"] or stars_total(o["price"])
+        c.execute("UPDATE checks SET stars=%s,network='XTR' WHERE oid=%s",(amount,oid))
+        c.execute("UPDATE orders SET status='stars' WHERE id=%s",(oid,))
+        c.execute("UPDATE users SET pending_action=NULL,pending_order=NULL WHERE user_id=%s AND pending_action='txid'",(uid,))
+    title = f"{tr(lang,'order')} #{oid}"
+    item = o["prompt_name"] if o["plan"]=="prompt" else tr(lang,o["plan"])
+    await q.message.chat.send_invoice(title=title,description=item[:250],payload=f"stars:{oid}",
+        currency="XTR",prices=[LabeledPrice(title,amount)],provider_token="",start_parameter=f"order-{oid}")
+
+
+def valid_bill(o,uid,payment):
+    return bool(o and o["user_id"]==uid and o["status"]=="stars" and o["network"]=="XTR"
+                and payment.currency=="XTR" and payment.total_amount==o["stars"]
+                and payment.invoice_payload==f"stars:{o['id']}")
+
+
+async def precheck(update,ctx):
+    query = update.pre_checkout_query
+    uid = query.from_user.id
+    oid = int(query.invoice_payload.split(":")[-1])
+    with conn() as c:
+        o = read_order(c,oid,True)
+        ok = valid_bill(o,uid,query)
+        if ok:
+            ok = bool(c.execute("""UPDATE checks SET checkout_until=now()+interval '2 minutes'
+                        WHERE oid=%s AND (checkout_until IS NULL OR checkout_until<now()) RETURNING oid""",(oid,)).fetchone())
+    await query.answer(ok=ok,error_message=None if ok else tr(get_lang(uid),"expired"))
+
+
+def book_stars(uid,payment):
+    oid = int(payment.invoice_payload.split(":")[-1])
+    with conn() as c:
+        o = read_order(c,oid,True)
+        if not c.execute("""INSERT INTO star_receipts(charge,order_id,buyer,amount,currency)
+                      VALUES(%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING charge""",
+                      (payment.telegram_payment_charge_id,oid,uid,payment.total_amount,payment.currency)).fetchone():
+            return "duplicate"
+        if not valid_bill(o,uid,payment):
+            return "support"
+        try:
+            c.execute("SAVEPOINT fulfill")
+            prepare_delivery(c,o,None)
+        except Exception:
+            c.execute("ROLLBACK TO SAVEPOINT fulfill")
+            c.execute("UPDATE orders SET status='star_error' WHERE id=%s",(oid,))
+            logging.exception("Stars fulfillment #%s",oid)
+            return "support"
+        c.execute("UPDATE star_receipts SET accepted=TRUE WHERE charge=%s",(payment.telegram_payment_charge_id,))
+        return "receipt"
+
+
+async def paid_stars(update,ctx):
+    payment = update.message.successful_payment
+    uid = update.effective_user.id
+    result = book_stars(uid,payment)
+    if result=="duplicate":
+        return
+    oid = int(payment.invoice_payload.split(":")[-1])
+    if result=="support":
+        for admin in ADMINS:
+            await ctx.bot.send_message(admin,f"⚠️ Stars #{oid} · {uid} · {payment.total_amount} ⭐ · Проверьте star_receipts")
+    await update.message.reply_text(f"#{oid} · "+tr(get_lang(uid),result))
+
+
+async def pay_support(update,ctx):
+    await update.message.reply_text(tr(get_lang(update.effective_user.id),"support"))
+
+
 def payment_init():
     with conn() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS star_receipts(charge TEXT PRIMARY KEY,order_id BIGINT,
+                  buyer BIGINT,amount BIGINT,currency TEXT,accepted BOOLEAN DEFAULT FALSE,created_at TIMESTAMPTZ DEFAULT now())""")
         c.execute("ALTER TABLE reviews ADD COLUMN IF NOT EXISTS order_id INTEGER")
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS reviews_per_order ON reviews(order_id)")
         c.execute("""
@@ -2163,6 +2260,8 @@ def payment_init():
             CREATE TABLE IF NOT EXISTS tx_limits(uid BIGINT PRIMARY KEY, received TIMESTAMPTZ);
             CREATE INDEX IF NOT EXISTS shop_status_idx ON orders(status,id)
         """)
+        c.execute("ALTER TABLE checks ADD COLUMN IF NOT EXISTS stars INTEGER")
+        c.execute("ALTER TABLE checks ADD COLUMN IF NOT EXISTS checkout_until TIMESTAMPTZ")
         c.execute("""UPDATE users SET pending_action=NULL WHERE pending_action='txid'
                   AND NOT EXISTS(SELECT 1 FROM checks JOIN orders ON oid=id
                   WHERE oid=users.pending_order AND orders.user_id=users.user_id AND status='awaiting')""")
@@ -2227,11 +2326,12 @@ async def checkout(q, user, plan, name, lang):
     if os.getenv("BTC_ADDRESS"):
         buttons.append([("₿ Bitcoin", f"net:{oid}:BTC")])
     item = name if plan == "prompt" else tr(lang,plan)
-    rows = list(keyboard(buttons).inline_keyboard)
+    rows = [[InlineKeyboardButton(f"⭐ {tr(lang,'stars')} · {stars_total(price)} ⭐",callback_data=f"stars:{oid}")]]
+    rows.extend(keyboard(buttons).inline_keyboard)
     rows.append([InlineKeyboardButton(tr(lang,"dm"),url="https://t.me/shopexel")])
     await q.message.reply_text(
         f"🛍 <b>{tr(lang,'order')} #{oid}</b>\n📦 {escape(item)}\n💰 <b>${price}</b>\n\n"
-        f"🌐 <b>{tr(lang,'network')}</b>\n{tr(lang,'tip')}\n\n"
+        f"🌐 <b>{tr(lang,'method')}</b>\n{tr(lang,'tip')}\n\n"
         f"<b>{tr(lang,'alt')}</b>\n{tr(lang,'contact')}",
         parse_mode="HTML", reply_markup=InlineKeyboardMarkup(rows))
 
@@ -2334,29 +2434,34 @@ def approve(oid, admin, manual):
         if not c.execute("""INSERT INTO used_hashes VALUES(%s,%s)
                          ON CONFLICT DO NOTHING RETURNING oid""", (tx, oid)).fetchone():
             return "Этот перевод уже зачтён"
-        uid = o["user_id"]
-        code = None
-        if o["plan"] in ("month", "life"):
-            code = "EXEL-" + secrets.token_hex(4).upper()
-            c.execute("INSERT INTO codes(code,plan) VALUES(%s,%s)", (code, o["plan"]))
-        elif o["plan"] == "upgrade":
-            if not c.execute("""UPDATE subs SET plan='life',expires_at=NULL,activated_at=%s
-                             WHERE user_id=%s AND plan='month' RETURNING user_id""",
-                             (datetime.utcnow().isoformat(), uid)).fetchone():
-                raise ValueError("Нет месячной подписки для обновления")
-        user = c.execute("SELECT ref_by,cart FROM users WHERE user_id=%s FOR UPDATE", (uid,)).fetchone()
-        reward = round(float(o["price"]) * REF_PCT, 2)
-        if user["ref_by"] and reward > 0:
-            c.execute("INSERT INTO ref_earn(owner_id,buyer_id,plan,amount,at) VALUES(%s,%s,%s,%s,%s)",
-                      (user["ref_by"], uid, o["plan"], reward, datetime.utcnow().isoformat()))
-        if o["plan"] == "batch" and json.loads(user["cart"] or "[]") == json.loads(o["prompt_name"]):
-            c.execute("UPDATE users SET cart=NULL WHERE user_id=%s", (uid,))
-        c.execute("UPDATE users SET promo_code=NULL,promo_pct=0 WHERE user_id=%s AND promo_code=%s",
-                  (uid, o["promo"]))
-        c.execute("UPDATE checks SET approved_by=%s,approved_at=now(),code=%s,retry_at=now() WHERE oid=%s",
-                  (admin, code, oid))
-        c.execute("UPDATE orders SET status='paid' WHERE id=%s", (oid,))
+        prepare_delivery(c,o,admin)
     return f"#{oid} · Оплата принята, выдача в очереди"
+
+
+def prepare_delivery(c,o,admin):
+    oid = o["id"]
+    uid = o["user_id"]
+    code = None
+    if o["plan"] in ("month", "life"):
+        code = "EXEL-" + secrets.token_hex(4).upper()
+        c.execute("INSERT INTO codes(code,plan) VALUES(%s,%s)", (code, o["plan"]))
+    elif o["plan"] == "upgrade":
+        if not c.execute("""UPDATE subs SET plan='life',expires_at=NULL,activated_at=%s
+                         WHERE user_id=%s AND plan='month' RETURNING user_id""",
+                         (datetime.utcnow().isoformat(), uid)).fetchone():
+            raise ValueError("Нет месячной подписки для обновления")
+    user = c.execute("SELECT ref_by,cart FROM users WHERE user_id=%s FOR UPDATE", (uid,)).fetchone()
+    reward = round(float(o["price"]) * REF_PCT, 2)
+    if user["ref_by"] and reward > 0:
+        c.execute("INSERT INTO ref_earn(owner_id,buyer_id,plan,amount,at) VALUES(%s,%s,%s,%s,%s)",
+                  (user["ref_by"], uid, o["plan"], reward, datetime.utcnow().isoformat()))
+    if o["plan"] == "batch" and json.loads(user["cart"] or "[]") == json.loads(o["prompt_name"]):
+        c.execute("UPDATE users SET cart=NULL WHERE user_id=%s", (uid,))
+    c.execute("UPDATE users SET promo_code=NULL,promo_pct=0 WHERE user_id=%s AND promo_code=%s",
+              (uid, o["promo"]))
+    c.execute("UPDATE checks SET approved_by=%s,approved_at=now(),code=%s,retry_at=now() WHERE oid=%s",
+              (admin, code, oid))
+    c.execute("UPDATE orders SET status='paid' WHERE id=%s", (oid,))
 
 
 async def deliver(bot, oid):
@@ -2470,13 +2575,16 @@ async def shop_command(update, ctx):
     if cmd == "/orders":
         lang = get_lang(uid)
         with conn() as c:
-            rows = c.execute("""SELECT id,status,price FROM orders JOIN checks ON id=oid
+            rows = c.execute("""SELECT id,status,price,stars FROM orders JOIN checks ON id=oid
                               WHERE user_id=%s ORDER BY id DESC LIMIT 25""", (uid,)).fetchall()
         buttons = []
         lines = []
         for row in rows:
             oid = row["id"]
-            lines.append(f"🧾 #{oid} · ${row['price']} · {tr(lang,row['status'])}")
+            if row["stars"]:
+                lines.append(f"🧾 #{oid} · {row['stars']} ⭐ · {tr(lang,'stars_pending' if row['status']=='stars' else row['status'])}")
+                continue
+            lines.append(f"🧾 #{oid} · ${row['price']} · {tr(lang,'stars_pending' if row['status']=='stars' else row['status'])}")
             if row["status"] == "awaiting":
                 buttons.append([(f"TXID #{oid}", f"tx:{oid}")])
         if rows:
@@ -2564,6 +2672,9 @@ def token_for(o):
 async def shop_button(q, ctx, uid, data):
     action, *args = data.split(":")
     if q.message.chat.type != "private":
+        return
+    if action == "stars":
+        await invoice(q,uid,int(args[0]))
         return
     if action == "net":
         await network(q, uid, int(args[0]), args[1])
@@ -2657,8 +2768,6 @@ def main():
     for net, key in NETWORKS.items():
         if os.getenv(key):
             chain.recipient(net, os.environ[key])
-    if not any(os.getenv(key) for key in (*NETWORKS.values(), "BTC_ADDRESS")):
-        raise RuntimeError("Set USDT_TRC_ADDRESS, USDT_BEP_ADDRESS or BTC_ADDRESS")
     if not ADMINS or any(x<=0 for x in ADMINS):
         raise RuntimeError("ADMINS required")
     if os.getenv("USDT_BEP_ADDRESS") and not os.getenv("BSC_RPC_URL","").startswith("https://"):
@@ -2667,6 +2776,9 @@ def main():
     logging.info("photos: welcome=%s month=%s life=%s profile=%s prompts=%s",
                  bool(PHOTO_WELCOME), bool(PHOTO_MONTH), bool(PHOTO_LIFE), bool(PHOTO_PROFILE), bool(PHOTO_PROMPTS))
     app = Application.builder().token(BOT_TOKEN).build()
+    app.add_handler(PreCheckoutQueryHandler(precheck))
+    app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT,paid_stars))
+    app.add_handler(CommandHandler("paysupport",pay_support))
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("lang", lang_cmd))
     app.add_handler(CommandHandler("profile", profile_cmd))

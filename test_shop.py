@@ -151,6 +151,20 @@ async def run():
     assert b.record_vote(1,oid,-1)
     assert not b.record_vote(1,oid,1)
     assert not b.record_vote(4,pending,1)
+    assert b.stars_total(10)==800
+    star_id,price=b.quote_order(b.get_user(4),"month",None,"ru")
+    async def send_invoice(**kwargs):
+        assert kwargs["currency"]=="XTR" and kwargs["prices"][0].amount==b.stars_total(price)
+    q.message.chat.send_invoice=send_invoice
+    await b.invoice(q,4,star_id)
+    bill=SimpleNamespace(invoice_payload=f"stars:{star_id}",currency="XTR",total_amount=b.stars_total(price),telegram_payment_charge_id="test-charge")
+    assert not b.valid_bill(get(star_id),3,bill)
+    assert b.book_stars(4,bill)=="receipt"
+    assert b.book_stars(4,bill)=="duplicate"
+    assert get(star_id)["status"]=="paid"
+    await b.deliver(fake,star_id)
+    assert get(star_id)["status"]=="granted"
+    print("PASS Stars")
     print("PASS: one vote per delivered order")
     print("PASS: TRON, callbacks, queue, orders, RPC timeout")
     print("PASS: basket, amount, token, time, recipient, admin, retry, duplicate, timeout, referral and code")
