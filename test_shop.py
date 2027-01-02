@@ -153,10 +153,12 @@ async def run():
     assert not b.record_vote(4,pending,1)
     assert b.stars_total(10)==800
     star_id,price=b.quote_order(b.get_user(4),"month",None,"ru")
-    async def send_invoice(**kwargs):
-        assert kwargs["currency"]=="XTR" and kwargs["prices"][0].amount==b.stars_total(price)
-    q.message.chat.send_invoice=send_invoice
-    await b.invoice(q,4,star_id)
+    async def answer(**kwargs):
+        assert kwargs["ok"] is False
+    await b.precheck(SimpleNamespace(pre_checkout_query=SimpleNamespace(from_user=SimpleNamespace(id=4),answer=answer)),None)
+    with b.conn() as c:
+        c.execute("UPDATE checks SET stars=%s,network='XTR' WHERE oid=%s",(b.stars_total(price),star_id))
+        c.execute("UPDATE orders SET status='stars' WHERE id=%s",(star_id,))
     bill=SimpleNamespace(invoice_payload=f"stars:{star_id}",currency="XTR",total_amount=b.stars_total(price),telegram_payment_charge_id="test-charge")
     assert not b.valid_bill(get(star_id),3,bill)
     assert b.book_stars(4,bill)=="receipt"

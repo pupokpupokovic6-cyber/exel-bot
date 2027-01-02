@@ -2162,22 +2162,6 @@ def stars_total(price):
     return int((Decimal(str(price))*80).to_integral_value(rounding=ROUND_CEILING))
 
 
-async def invoice(q, uid, oid):
-    with conn() as c:
-        o = read_order(c, oid, True)
-        if not o or o["user_id"] != uid or o["status"] not in ("invoice","stars"):
-            return
-        lang = o["language"]
-        amount = o["stars"] or stars_total(o["price"])
-        c.execute("UPDATE checks SET stars=%s,network='XTR' WHERE oid=%s",(amount,oid))
-        c.execute("UPDATE orders SET status='stars' WHERE id=%s",(oid,))
-        c.execute("UPDATE users SET pending_action=NULL,pending_order=NULL WHERE user_id=%s AND pending_action='txid'",(uid,))
-    title = f"{tr(lang,'order')} #{oid}"
-    item = o["prompt_name"] if o["plan"]=="prompt" else tr(lang,o["plan"])
-    await q.message.chat.send_invoice(title=title,description=item[:250],payload=f"stars:{oid}",
-        currency="XTR",prices=[LabeledPrice(title,amount)],provider_token="",start_parameter=f"order-{oid}")
-
-
 def valid_bill(o,uid,payment):
     return bool(o and o["user_id"]==uid and o["status"]=="stars" and o["network"]=="XTR"
                 and payment.currency=="XTR" and payment.total_amount==o["stars"]
@@ -2186,15 +2170,7 @@ def valid_bill(o,uid,payment):
 
 async def precheck(update,ctx):
     query = update.pre_checkout_query
-    uid = query.from_user.id
-    oid = int(query.invoice_payload.split(":")[-1])
-    with conn() as c:
-        o = read_order(c,oid,True)
-        ok = valid_bill(o,uid,query)
-        if ok:
-            ok = bool(c.execute("""UPDATE checks SET checkout_until=now()+interval '2 minutes'
-                        WHERE oid=%s AND (checkout_until IS NULL OR checkout_until<now()) RETURNING oid""",(oid,)).fetchone())
-    await query.answer(ok=ok,error_message=None if ok else tr(get_lang(uid),"expired"))
+    await query.answer(ok=False,error_message=tr(get_lang(query.from_user.id),"expired"))
 
 
 def book_stars(uid,payment):
@@ -2326,8 +2302,7 @@ async def checkout(q, user, plan, name, lang):
     if os.getenv("BTC_ADDRESS"):
         buttons.append([("₿ Bitcoin", f"net:{oid}:BTC")])
     item = name if plan == "prompt" else tr(lang,plan)
-    rows = [[InlineKeyboardButton(f"⭐ {tr(lang,'stars')} · {stars_total(price)} ⭐",callback_data=f"stars:{oid}")]]
-    rows.extend(keyboard(buttons).inline_keyboard)
+    rows = list(keyboard(buttons).inline_keyboard) if buttons else []
     rows.append([InlineKeyboardButton(tr(lang,"dm"),url="https://t.me/shopexel")])
     await q.message.reply_text(
         f"🛍 <b>{tr(lang,'order')} #{oid}</b>\n📦 {escape(item)}\n💰 <b>${price}</b>\n\n"
@@ -2674,7 +2649,7 @@ async def shop_button(q, ctx, uid, data):
     if q.message.chat.type != "private":
         return
     if action == "stars":
-        await invoice(q,uid,int(args[0]))
+        await q.message.reply_text(tr(get_lang(uid),"expired"))
         return
     if action == "net":
         await network(q, uid, int(args[0]), args[1])
