@@ -58,6 +58,29 @@ async def check(order):
     from datetime import datetime, timezone
     tx = order["txid"]
     async with httpx.AsyncClient(timeout=8) as client:
+        if order["network"] == "BTC":
+            response = await client.get("https://blockstream.info/api/tx/" + tx)
+            if response.status_code == 404:
+                return None
+            response.raise_for_status()
+            info = response.json()
+            if info["txid"] != tx:
+                return "review", "TXID не совпадает"
+            if not info["status"]["confirmed"]:
+                return None
+            wallet = order["wallet"]
+            if wallet.lower().startswith("bc1"):
+                wallet = wallet.lower()
+            sats = sum(out["value"] for out in info["vout"]
+                       if out.get("scriptpubkey_address") == wallet)
+            if sats <= 0:
+                return "review", "BTC: перевод на указанный адрес не найден"
+            timestamp = datetime.fromtimestamp(info["status"]["block_time"], timezone.utc)
+            detail = f"{Decimal(sats).scaleb(-8):.8f} BTC · {timestamp:%Y-%m-%d %H:%M UTC}"
+            if timestamp < order["opened"]:
+                return "review", "Перевод до заказа: " + detail
+            return "review", detail + " · Сверьте сумму и зачисление вручную"
+
         if order["network"] == "BEP20":
             async def rpc(method, *args):
                 response = await client.post(os.environ["BSC_RPC_URL"], json={

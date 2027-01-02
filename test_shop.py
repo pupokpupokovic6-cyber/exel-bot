@@ -75,6 +75,23 @@ async def run():
                  data=hex(int(order["price"])*10**6))
     assert chain.inspect_logs(tron,[trlog],order["opened"])[0] == "verified"
     assert chain.inspect_logs(tron,[trlog,trlog],order["opened"])[0] == "review"
+    from unittest.mock import patch
+    import httpx
+    client = httpx.AsyncClient
+    stamp = int(order["opened"].timestamp())+1
+    btc = dict(order,network="BTC",wallet="bc1test")
+    payload = {"txid":btc["txid"],"status":{"confirmed":True,"block_time":stamp},
+               "vout":[{"value":15000,"scriptpubkey_address":"bc1test"}]}
+    def response(request):
+        return httpx.Response(200,json=payload)
+    with patch.object(httpx,"AsyncClient",lambda **kw: client(transport=httpx.MockTransport(response))):
+        assert "0.00015000 BTC" in (await chain.check(btc))[1]
+        payload["status"]["confirmed"]=False
+        assert await chain.check(btc) is None
+        payload["status"]["confirmed"]=True
+        payload["vout"]=[]
+        assert (await chain.check(btc))[0]=="review"
+    print("PASS BTC: confirmed, pending, wrong address")
     chain.check = check
     await b.verify(oid)
     assert get(oid)["status"] == "verified"
@@ -142,3 +159,5 @@ if __name__ == "__main__":
             asyncio.run(run())
         finally:
             server.cleanup()
+
+

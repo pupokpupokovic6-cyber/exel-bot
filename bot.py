@@ -2070,7 +2070,7 @@ from html import escape
 SHOP_COPY = {
     "order": ("Заказ","Order","Pedido","订单"),
     "network": ("Выбери сеть оплаты","Select a payment network","Elige la red de pago","请选择付款网络"),
-    "rate": ("Уточни курс у продавца","Ask the seller for the rate","Consulta el cambio con el vendedor","请向卖家确认汇率"),
+    "rate": ("Отправь BTC на эту сумму","Send this amount in BTC","Envía el equivalente en BTC","请发送等值的 BTC"),
     "send": ("После перевода пришли TXID. Администратор проверит зачисление.","Send the TXID after payment. An admin will check the deposit.","Envía el TXID tras pagar. El administrador comprobará el ingreso.","付款后请发送 TXID。管理员将核实到账情况。"),
     "hash": ("Пришли TXID перевода","Send the transaction ID","Envía el TXID","请发送交易哈希"),
     "denied": ("❌ Заказ отклонён. Если ты оплатил, обратись в поддержку.","❌ Order declined. Contact support if you paid.","❌ Pedido rechazado. Si pagaste, contacta con soporte.","❌ 订单已被拒绝。如已付款，请联系客服。"),
@@ -2189,9 +2189,9 @@ async def checkout(q, user, plan, name, lang):
     except ValueError as exc:
         await q.message.reply_text(str(exc))
         return
-    buttons = [[(net, f"net:{oid}:{net}")] for net in NETWORKS if os.getenv(NETWORKS[net])]
+    buttons = [[("💵 USDT · "+net, f"net:{oid}:{net}")] for net in NETWORKS if os.getenv(NETWORKS[net])]
     if os.getenv("BTC_ADDRESS"):
-        buttons.append([("₿ BTC · "+tr(lang,"manual"), f"net:{oid}:BTC")])
+        buttons.append([("₿ Bitcoin", f"net:{oid}:BTC")])
     item = name if plan == "prompt" else tr(lang,plan)
     await q.message.reply_text(f"🛍 {tr(lang,'order')} #{oid}\n📦 {item}\n💰 ${price}\n\n🌐 {tr(lang,'network')}",
                                reply_markup=keyboard(buttons))
@@ -2240,8 +2240,6 @@ def receive(uid, oid, value):
         reason = ""
         if not tx:
             reason = "Неверный формат TXID"
-        elif o["network"] == "BTC":
-            reason = "BTC: ручная проверка суммы и курса"
         elif c.execute("""SELECT 1 FROM orders WHERE lower(regexp_replace(txid,'^0[xX]',''))=%s
                         AND status IN ('granted','paid','delivery_error')""", (tx,)).fetchone():
             reason = "TXID уже использован"
