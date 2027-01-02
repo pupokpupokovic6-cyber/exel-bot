@@ -914,6 +914,7 @@ def main_kb(lang, uid):
 def admin_kb():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("📊 Stats", callback_data="admin_stats"), InlineKeyboardButton("🎟 Codes", callback_data="admin_codes")],
+        [InlineKeyboardButton("📦 Материалы", callback_data="assets:all"), InlineKeyboardButton("💳 Проверка", callback_data="queue:all")],
         [InlineKeyboardButton("📅 Subs", callback_data="admin_subs"), InlineKeyboardButton("💰 Payouts", callback_data="admin_payouts")],
         [InlineKeyboardButton("📜 Ref history", callback_data="admin_refhist"), InlineKeyboardButton("🧹 Reset all", callback_data="admin_resetall")],
         [InlineKeyboardButton("📥 Active orders", callback_data="admin_clients"), InlineKeyboardButton("🏷 Promo", callback_data="admin_promo")],
@@ -1280,7 +1281,16 @@ async def on_button(update: Update, ctx):
             or data.startswith("ordreply_")):
         if uid not in ADMINS:
             return
+    if ":" in data and data.split(":")[0] in {
+        "net","tx","manual","credit","hold","accept","retry","asset","save","langfile","assets","queue"
+    }:
+        await shop_button(q, ctx, uid, data)
+        return
 
+    if data.startswith(("prrep_", "prcan_")):
+        with conn() as c:
+            if c.execute("SELECT 1 FROM shipments WHERE pid=%s", (int(data.split("_")[1]),)).fetchone():
+                return
     if data == "profile":
         await render(q, profile_text(uid, lang), profile_kb(lang, uid), PHOTO_PROFILE)
     elif data == "purchases":
@@ -1312,21 +1322,7 @@ async def on_button(update: Update, ctx):
         txt, kb = cart_text_and_kb(uid, lang)
         await render(q, txt, kb)
     elif data == "cartcheckout":
-        items = get_cart(uid)
-        if not items:
-            await render(q, t["cart_empty"], InlineKeyboardMarkup([
-                [InlineKeyboardButton(t["back_btn"], callback_data="price")]]))
-            return
-        sub, disc, total, d = cart_calc(uid, items)
-        txt = t["pay_text"].format(
-            price=total,
-            usdt_trc=PAYMENT["usdt_trc"],
-            usdt_bep=PAYMENT["usdt_bep"],
-            btc=PAYMENT["btc"],
-        )
-        await q.message.chat.send_message(
-            txt, reply_markup=pay_kb(lang, "batch"), parse_mode="HTML"
-        )
+        await checkout(q, u, "batch", None, lang)
     elif data.startswith("prview_"):
         pid = int(data.split("_", 1)[1])
         with conn() as c:
@@ -1334,6 +1330,14 @@ async def on_button(update: Update, ctx):
         if not r:
             return
         name = r["prompt_name"] or "prompt"
+        with conn() as c:
+            snapshot = c.execute("SELECT sent FROM shipments WHERE pid=%s", (pid,)).fetchone()
+        if snapshot:
+            if snapshot["sent"] and r["status"] == "delivered":
+                await ctx.bot.send_document(uid, r["file_id"], caption=r["caption"])
+            else:
+                await q.message.reply_text(t["purchase_prompt_pending"].format(name=name))
+            return
         if r["status"] == "pending":
             await q.message.chat.send_message(t["purchase_prompt_pending"].format(name=name))
         elif r["status"] == "rejected":
@@ -1398,12 +1402,7 @@ async def on_button(update: Update, ctx):
         name = data[3:]
         await render(q, prompt_card_text(lang, name, uid), prompt_card_kb(lang, name, uid))
     elif data.startswith("prbuy_"):
-        name = data[6:]
-        with conn() as c:
-            c.execute("UPDATE users SET pending_action='txid', pending_plan='prompt', pending_prompt=%s WHERE user_id=%s", (name, uid))
-        price = apply_promo(prompt_price(name), uid)
-        txt = t["pay_text"].format(price=price, usdt_trc=PAYMENT["usdt_trc"], usdt_bep=PAYMENT["usdt_bep"], btc=PAYMENT["btc"])
-        await q.message.chat.send_message(txt, reply_markup=pay_kb(lang, "prompt"), parse_mode="HTML")
+        await checkout(q, u, "prompt", data[6:], lang)
     elif data == "buy_month":
         p = calc_price("month", uid)
         await render(q, t["month_card"].format(price=p, promo=promo_line(lang, uid)), card_kb(lang, "month"), PHOTO_MONTH)
@@ -1421,18 +1420,9 @@ async def on_button(update: Update, ctx):
         ])
         await render(q, t["upgrade_card"].format(price=p, promo=promo_line(lang, uid)), kb, PHOTO_UPGRADE)
     elif data.startswith("pay_"):
-        plan = data.split("_", 1)[1]
-        if plan == "prompt":
-            await q.message.chat.send_message(t["txid_request"])
-            return
-        p = calc_price(plan, uid)
-        txt = t["pay_text"].format(price=p, usdt_trc=PAYMENT["usdt_trc"], usdt_bep=PAYMENT["usdt_bep"], btc=PAYMENT["btc"])
-        await q.message.chat.send_message(txt, reply_markup=pay_kb(lang, plan), parse_mode="HTML")
+        await checkout(q, u, data.split("_",1)[1], None, lang)
     elif data.startswith("confirm_"):
-        plan = data.split("_", 1)[1]
-        with conn() as c:
-            c.execute("UPDATE users SET pending_action='txid', pending_plan=%s WHERE user_id=%s", (plan, uid))
-        await q.message.chat.send_message(t["txid_request"])
+        await q.message.reply_text("Откройте товар заново / Reopen product")
     elif data == "help":
         kb = InlineKeyboardMarkup([
             [InlineKeyboardButton(t["terms_btn"], url=TERMS_URL)],
@@ -1508,6 +1498,7 @@ async def on_button(update: Update, ctx):
             txt = "\n".join(lines)
         await render(q, txt[:4000], admin_kb())
     elif data == "admin_clients":
+        await queue_list(ctx.bot, uid, 0)
         with conn() as c:
             rows = c.execute("SELECT * FROM orders WHERE status='pending' ORDER BY id DESC LIMIT 10").fetchall()
         if not rows:
@@ -1535,6 +1526,8 @@ async def on_button(update: Update, ctx):
         kb_rows.append([InlineKeyboardButton("🔙 Admin", callback_data="admin_menu")])
         await render(q, "\n\n".join(lines), InlineKeyboardMarkup(kb_rows))
     elif data.startswith("ordreply_"):
+        if managed(int(data.split("_", 1)[1])):
+            return
         oid = int(data.split("_", 1)[1])
         with conn() as c:
             o = c.execute("SELECT * FROM orders WHERE id=%s", (oid,)).fetchone()
@@ -1542,6 +1535,8 @@ async def on_button(update: Update, ctx):
             return
         ctx.user_data["reply_order"] = oid
         await q.message.chat.send_message(f"📩 {t['prompt_deliver_admin']}\nOrder #{oid} · @{o['username']}")
+    elif data.startswith(("grant_month_", "grant_life_", "reject_")) and managed(int(data.split("_")[-1])):
+        return
     elif data.startswith("grant_month_"):
         await grant_order(ctx, q, int(data.split("_", 2)[2]), "month")
     elif data.startswith("grant_life_"):
@@ -1751,6 +1746,9 @@ async def on_text(update: Update, ctx):
     lang = get_lang(uid)
     t = TEXTS[lang]
 
+    if uid in ADMINS and ctx.user_data.get("upload"):
+        await upload(update.message, ctx)
+        return
     if uid in ADMINS and ctx.user_data.get("reply_order"):
         oid = ctx.user_data["reply_order"]
         fid = None
@@ -1861,67 +1859,10 @@ async def on_text(update: Update, ctx):
         return
 
     if u["pending_action"] == "txid":
-        last = get_state("last_txid_at")
-        now = datetime.utcnow()
-        if last:
-            try:
-                if (now - datetime.fromisoformat(last)).total_seconds() < TXID_COOLDOWN:
-                    await update.message.reply_text(t["txid_cooldown"])
-                    return
-            except Exception:
-                pass
-        set_state("last_txid_at", now.isoformat())
-        plan = u["pending_plan"] or "month"
-        pname = u["pending_prompt"] if plan == "prompt" else None
-        items = get_cart(uid) if plan == "batch" else []
-        if plan == "batch":
-            sub, disc, price, d = cart_calc(uid, items)
-            pname = json.dumps(items)
-        elif plan == "prompt":
-            price = apply_promo(prompt_price(pname), uid)
+        if u["pending_order"]:
+            await update.message.reply_text(receive(uid, u["pending_order"], text))
         else:
-            price = calc_price(plan, uid)
-        promo = u["promo_code"] or ""
-        with conn() as c:
-            c.execute("UPDATE users SET pending_action=NULL, pending_plan=NULL, pending_prompt=NULL WHERE user_id=%s", (uid,))
-            cur = c.execute(
-                "INSERT INTO orders(user_id, username, plan, txid, status, created_at, price, promo, prompt_name) VALUES (%s,%s,%s,%s,'pending',%s,%s,%s,%s) RETURNING id",
-                (uid, update.effective_user.username, plan, text, now.isoformat(), price, promo, pname),
-            )
-            oid = cur.fetchone()["id"]
-            if plan == "prompt":
-                c.execute("INSERT INTO purchases(user_id, order_id, kind, prompt_name, status, created_at) VALUES (%s,%s,'prompt',%s,'pending',%s)", (uid, oid, pname, now.isoformat()))
-            elif plan == "batch":
-                for name in items:
-                    c.execute("INSERT INTO purchases(user_id, order_id, kind, prompt_name, status, created_at) VALUES (%s,%s,'prompt',%s,'pending',%s)", (uid, oid, name, now.isoformat()))
-                c.execute("UPDATE users SET cart=NULL WHERE user_id=%s", (uid,))
-        if plan in ("prompt", "batch"):
-            await update.message.reply_text(t["prompt_pending_msg"])
-        else:
-            await update.message.reply_text(t["txid_accepted"])
-        for admin in ADMINS:
-            try:
-                if plan in ("prompt", "batch"):
-                    kb = InlineKeyboardMarkup([
-                        [InlineKeyboardButton(f"📩 Reply #{oid}", callback_data=f"ordreply_{oid}")],
-                        [InlineKeyboardButton(f"❌ Reject #{oid}", callback_data=f"reject_{oid}")],
-                    ])
-                else:
-                    kb = InlineKeyboardMarkup([
-                        [InlineKeyboardButton(f"✅ M#{oid}", callback_data=f"grant_month_{oid}"),
-                         InlineKeyboardButton(f"✅ L#{oid}", callback_data=f"grant_life_{oid}")],
-                        [InlineKeyboardButton(f"❌ Reject #{oid}", callback_data=f"reject_{oid}")],
-                    ])
-                await ctx.bot.send_message(
-                    admin,
-                    f"🆕 <b>Order #{oid}</b>\nUser: @{update.effective_user.username} ({uid})\n"
-                    f"Item: <b>{pname or plan}</b> · Price: <b>${price}</b>"
-                    + (f" · promo {promo}" if promo else "")
-                    + f"\nTxID: <code>{text}</code>",
-                    reply_markup=kb, parse_mode="HTML",
-                )
-            except Exception:
-                pass
+            await update.message.reply_text("Откройте заказ /orders")
         return
 
 
@@ -2117,8 +2058,515 @@ async def send_user(update: Update, ctx):
         await update.message.reply_text("❌ Failed: " + str(e))
 
 
+
+def managed(oid):
+    with conn() as c:
+        return bool(c.execute("SELECT 1 FROM checks WHERE oid=%s",(oid,)).fetchone())
+
+
+import chain
+from datetime import timezone
+from html import escape
+
+CATALOG = sorted({item[0] for _, items in PROMPTS.values() for item in items})
+NETWORKS = {"TRC20": "USDT_TRC_ADDRESS", "BEP20": "USDT_BEP_ADDRESS"}
+WINDOW = timedelta(minutes=30)
+
+
+def utc():
+    return datetime.now(timezone.utc)
+
+
+def payment_init():
+    with conn() as c:
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS materials(
+                product TEXT, language TEXT, document TEXT NOT NULL, instruction TEXT NOT NULL,
+                revision INTEGER NOT NULL, PRIMARY KEY(product,language));
+            CREATE TABLE IF NOT EXISTS checks(
+                oid INTEGER PRIMARY KEY REFERENCES orders(id), language TEXT NOT NULL,
+                opened TIMESTAMPTZ NOT NULL, submitted TIMESTAMPTZ,
+                network TEXT, wallet TEXT, reason TEXT DEFAULT '', notified BOOLEAN DEFAULT FALSE,
+                approved_by BIGINT, approved_at TIMESTAMPTZ, code TEXT,
+                retry_at TIMESTAMPTZ DEFAULT now(), attempts INTEGER DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS shipments(
+                pid INTEGER PRIMARY KEY REFERENCES purchases(id), revision INTEGER NOT NULL,
+                sent BOOLEAN DEFAULT FALSE);
+            CREATE TABLE IF NOT EXISTS used_hashes(
+                hash TEXT PRIMARY KEY, oid INTEGER UNIQUE REFERENCES orders(id));
+            CREATE TABLE IF NOT EXISTS tx_limits(uid BIGINT PRIMARY KEY, received TIMESTAMPTZ);
+            CREATE INDEX IF NOT EXISTS shop_status_idx ON orders(status,id)
+        """)
+        c.execute("""UPDATE users SET pending_action=NULL WHERE pending_action='txid'
+                  AND NOT EXISTS(SELECT 1 FROM checks JOIN orders ON oid=id
+                  WHERE oid=users.pending_order AND orders.user_id=users.user_id AND status='awaiting')""")
+
+
+def keyboard(rows):
+    return InlineKeyboardMarkup([[InlineKeyboardButton(label, callback_data=value)
+                                  for label, value in row] for row in rows])
+
+
+def quote_order(user, plan, name, lang):
+    uid = user["user_id"]
+    items = []
+    if plan == "batch":
+        items = get_cart(uid)
+        if not items or any(x not in CATALOG for x in items):
+            raise ValueError("Проверьте корзину / Check cart")
+        name = json.dumps(items, ensure_ascii=False)
+        price = cart_calc(uid, items)[2]
+    elif plan == "prompt" and name in CATALOG:
+        items = [name]
+        price = apply_promo(prompt_price(name), uid)
+    elif plan in ("life", "month", "upgrade"):
+        if plan == "upgrade" and not upgrade_eligible(uid):
+            raise ValueError("Upgrade unavailable")
+        price = calc_price(plan, uid)
+    else:
+        raise ValueError("Invalid product")
+    if price <= 0:
+        raise ValueError("Цена не задана / Price unavailable")
+    now = utc()
+    with conn() as c:
+        c.execute("SELECT user_id FROM users WHERE user_id=%s FOR UPDATE", (uid,))
+        files = []
+        for item in items:
+            asset = c.execute("SELECT * FROM materials WHERE product=%s AND language=%s",
+                              (item, lang)).fetchone()
+            if not asset:
+                raise ValueError(f"{item} ({lang}) · Материалы ещё не загружены / Unavailable")
+            files.append(asset)
+        oid = c.execute("""INSERT INTO orders(user_id,username,plan,status,created_at,price,promo,prompt_name)
+                        VALUES(%s,%s,%s,'invoice',%s,%s,%s,%s) RETURNING id""",
+                        (uid, user["username"], plan, now.replace(tzinfo=None).isoformat(),
+                         price, user["promo_code"], name)).fetchone()[0]
+        c.execute("INSERT INTO checks(oid,language,opened) VALUES(%s,%s,%s)", (oid, lang, now))
+        for asset in files:
+            pid = c.execute("""INSERT INTO purchases(user_id,order_id,kind,prompt_name,status,created_at,file_id,caption)
+                            VALUES(%s,%s,'prompt',%s,'pending',%s,%s,%s) RETURNING id""",
+                            (uid, oid, asset["product"], now.isoformat(), asset["document"],
+                             asset["instruction"])).fetchone()[0]
+            c.execute("INSERT INTO shipments(pid,revision) VALUES(%s,%s)", (pid, asset["revision"]))
+    return oid, price
+
+
+async def checkout(q, user, plan, name, lang):
+    try:
+        oid, price = quote_order(user, plan, name, lang)
+    except ValueError as exc:
+        await q.message.reply_text(str(exc))
+        return
+    buttons = [[(net, f"net:{oid}:{net}")] for net in NETWORKS if os.getenv(NETWORKS[net])]
+    if os.getenv("BTC_ADDRESS"):
+        buttons.append([("BTC · вручную / manual", f"net:{oid}:BTC")])
+    await q.message.reply_text(f"#{oid} · {name or plan} · ${price}\nСеть / Network",
+                               reply_markup=keyboard(buttons))
+
+
+def read_order(c, oid, lock=False):
+    return c.execute("SELECT o.*,k.* FROM orders o JOIN checks k ON o.id=k.oid WHERE o.id=%s"
+                     + (" FOR UPDATE" if lock else ""), (oid,)).fetchone()
+
+
+async def network(q, uid, oid, net):
+    if net not in (*NETWORKS, "BTC"):
+        return
+    wallet = os.getenv("BTC_ADDRESS") if net == "BTC" else os.getenv(NETWORKS[net])
+    if not wallet:
+        return
+    with conn() as c:
+        o = read_order(c, oid, True)
+        if not o or o["user_id"] != uid or o["status"] != "invoice":
+            return
+        c.execute("UPDATE checks SET wallet=%s, network=%s,opened=now() WHERE oid=%s",
+                  (wallet, net, oid))
+        c.execute("UPDATE orders SET status='awaiting' WHERE id=%s", (oid,))
+        c.execute("UPDATE users SET pending_action='txid', pending_order=%s WHERE user_id=%s", (oid, uid))
+    amount = f"${o['price']} · согласуйте курс / contact admin" if net == "BTC" else f"{o['price']} USDT"
+    await q.message.reply_text(
+        f"#{oid} · {net} · {amount}\n<code>{escape(wallet)}</code>\n"
+        "После перевода отправьте TXID. Проверка зачисления администратором.\n"
+        "Send TXID after payment. Admin verifies credit.",
+        parse_mode="HTML", reply_markup=keyboard([[(f"TXID #{oid}", f"tx:{oid}")]]))
+
+
+def receive(uid, oid, value):
+    tx = chain.normalize(value)
+    now = utc()
+    with conn() as c:
+        c.execute("SELECT user_id FROM users WHERE user_id=%s FOR UPDATE", (uid,))
+        o = read_order(c, oid, True)
+        if not o or o["user_id"] != uid or o["status"] != "awaiting":
+            return "Проверьте номер заказа / Check order"
+        last = c.execute("SELECT received FROM tx_limits WHERE uid=%s", (uid,)).fetchone()
+        if last and now - last[0] < timedelta(seconds=TXID_COOLDOWN):
+            return TEXTS[o["language"]]["txid_cooldown"]
+        c.execute("""INSERT INTO tx_limits VALUES(%s,%s) ON CONFLICT(uid)
+                   DO UPDATE SET received=excluded.received""", (uid, now))
+        reason = ""
+        if not tx:
+            reason = "Неверный формат TXID"
+        elif o["network"] == "BTC":
+            reason = "BTC: ручная проверка суммы и курса"
+        elif c.execute("""SELECT 1 FROM orders WHERE lower(regexp_replace(txid,'^0[xX]',''))=%s
+                        AND status IN ('granted','paid','delivery_error')""", (tx,)).fetchone():
+            reason = "TXID уже использован"
+        c.execute("UPDATE orders SET txid=%s,status=%s WHERE id=%s",
+                  (tx or value[:128], "review" if reason else "checking", oid))
+        c.execute("UPDATE checks SET reason=%s,submitted=%s,retry_at=%s WHERE oid=%s",
+                  (reason, now, now, oid))
+        c.execute("UPDATE users SET pending_action=NULL,pending_order=NULL WHERE user_id=%s", (uid,))
+    return f"#{oid} · " + ("Ручная проверка / Manual review" if reason else
+                          "Проверяем перевод до 30 минут / Checking transfer for up to 30 min")
+
+
+async def verify(oid):
+    with conn() as c:
+        o = read_order(c, oid)
+    if o["status"] != "checking":
+        return
+    result = None
+    if utc() < o["submitted"] + WINDOW:
+        try:
+            result = await chain.check(o)
+        except Exception as exc:
+            logging.warning("RPC #%s: %s", oid, type(exc).__name__)
+    if utc() >= o["submitted"] + WINDOW:
+        result = ("review", "30 минут без подтверждения сети или ответа API")
+    with conn() as c:
+        if result:
+            status, reason = result
+            c.execute("UPDATE orders SET status=%s WHERE id=%s AND status='checking' RETURNING id",
+                      (status, oid))
+            if c.fetchone():
+                c.execute("UPDATE checks SET reason=%s WHERE oid=%s", (reason, oid))
+        else:
+            c.execute("UPDATE checks SET retry_at=now()+interval '30 seconds' WHERE oid=%s", (oid,))
+
+
+def approve(oid, admin, manual):
+    if admin not in ADMINS:
+        return "Нет доступа"
+    with conn() as c:
+        o = read_order(c, oid, True)
+        if not o or o["status"] != ("review" if manual is not None else "verified"):
+            return "Статус изменился. Обновите список."
+        tx = chain.normalize(o["txid"])
+        if manual is not None and token_for(o) != manual:
+            return "Карточка устарела"
+        if not tx:
+            return "Сначала укажите верный TXID через /fix номер TXID"
+        c.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (tx,))
+        if c.execute("""SELECT 1 FROM orders WHERE id<>%s AND
+                     lower(regexp_replace(txid,'^0[xX]',''))=%s AND status IN ('granted','paid','delivery_error')""",
+                     (oid, tx)).fetchone():
+            return "Перевод использован. Сверьте заказ и исправьте TXID через /fix."
+        if not c.execute("""INSERT INTO used_hashes VALUES(%s,%s)
+                         ON CONFLICT DO NOTHING RETURNING oid""", (tx, oid)).fetchone():
+            return "Этот перевод уже зачтён"
+        uid = o["user_id"]
+        code = None
+        if o["plan"] in ("month", "life"):
+            code = "EXEL-" + secrets.token_hex(4).upper()
+            c.execute("INSERT INTO codes(code,plan) VALUES(%s,%s)", (code, o["plan"]))
+        elif o["plan"] == "upgrade":
+            if not c.execute("""UPDATE subs SET plan='life',expires_at=NULL,activated_at=%s
+                             WHERE user_id=%s AND plan='month' RETURNING user_id""",
+                             (datetime.utcnow().isoformat(), uid)).fetchone():
+                raise ValueError("Нет месячной подписки для обновления")
+        user = c.execute("SELECT ref_by,cart FROM users WHERE user_id=%s FOR UPDATE", (uid,)).fetchone()
+        reward = round(float(o["price"]) * REF_PCT, 2)
+        if user["ref_by"] and reward > 0:
+            c.execute("INSERT INTO ref_earn(owner_id,buyer_id,plan,amount,at) VALUES(%s,%s,%s,%s,%s)",
+                      (user["ref_by"], uid, o["plan"], reward, datetime.utcnow().isoformat()))
+        if o["plan"] == "batch" and json.loads(user["cart"] or "[]") == json.loads(o["prompt_name"]):
+            c.execute("UPDATE users SET cart=NULL WHERE user_id=%s", (uid,))
+        c.execute("UPDATE users SET promo_code=NULL,promo_pct=0 WHERE user_id=%s AND promo_code=%s",
+                  (uid, o["promo"]))
+        c.execute("UPDATE checks SET approved_by=%s,approved_at=now(),code=%s,retry_at=now() WHERE oid=%s",
+                  (admin, code, oid))
+        c.execute("UPDATE orders SET status='paid' WHERE id=%s", (oid,))
+    return f"#{oid} · Оплата принята, выдача в очереди"
+
+
+async def deliver(bot, oid):
+    with conn() as c:
+        o = read_order(c, oid, True)
+        if o["status"] != "paid" or o["retry_at"] > utc():
+            return
+        c.execute("UPDATE checks SET retry_at=now()+interval '5 minutes' WHERE oid=%s", (oid,))
+        parts = c.execute("""SELECT p.* FROM purchases p JOIN shipments s ON p.id=s.pid
+                          WHERE p.order_id=%s AND NOT s.sent ORDER BY p.id""", (oid,)).fetchall()
+    uid = o["user_id"]
+    t = TEXTS[o["language"]]
+    try:
+        if o["code"]:
+            await bot.send_message(uid, t["granted_" + o["plan"]].format(code=o["code"]), parse_mode="HTML")
+        elif o["plan"] == "upgrade":
+            await bot.send_message(uid, t["upgrade_success"], parse_mode="HTML")
+        else:
+            for p in parts:
+                await bot.send_document(uid, p["file_id"], caption=p["caption"])
+                with conn() as c:
+                    c.execute("UPDATE shipments SET sent=TRUE WHERE pid=%s", (p["id"],))
+                    c.execute("UPDATE purchases SET status='delivered' WHERE id=%s", (p["id"],))
+    except Exception as exc:
+        with conn() as c:
+            c.execute("""UPDATE checks SET attempts=attempts+1,reason=%s,
+                       retry_at=now()+interval '1 minute',notified=FALSE WHERE oid=%s""",
+                      ("Сбой отправки: " + type(exc).__name__, oid))
+            if o["attempts"] >= 4:
+                c.execute("UPDATE orders SET status='delivery_error' WHERE id=%s", (oid,))
+        return
+    with conn() as c:
+        c.execute("UPDATE orders SET status='granted' WHERE id=%s", (oid,))
+
+
+async def card(bot, admin, o):
+    oid = o["id"]
+    status = o["status"]
+    if status == "delivery_error":
+        buttons = [[("Повторить отправку", f"retry:{oid}")]]
+    elif status == "verified":
+        buttons = [[("Зачислено — выдать", f"credit:{oid}")],
+                   [("Проблема → вручную", f"hold:{oid}")]]
+    else:
+        buttons = [[("Начать ручную сверку", f"manual:{oid}")]]
+    await bot.send_message(admin,
+        f"#{oid} · {status} · @{o['username']} ({o['user_id']})\n"
+        f"{escape((o['prompt_name'] or o['plan'])[:350])} · ${o['price']} · {o['network']}\n"
+        f"Адрес <code>{escape(o['wallet'])}</code>\nTXID <code>{escape(o['txid'])}</code>\n"
+        f"Заказ {o['opened']:%Y-%m-%d %H:%M UTC} · TXID {o['submitted']:%H:%M UTC}\n"
+        f"{escape(o['reason'])}\nСверьте зачисление и плательщика в кошельке перед выдачей.",
+        parse_mode="HTML", reply_markup=keyboard(buttons))
+
+
+async def notify_admins(bot, oid):
+    with conn() as c:
+        o = read_order(c, oid)
+    if o["notified"] or o["status"] not in ("verified", "review", "delivery_error"):
+        return
+    sent = False
+    for admin in ADMINS:
+        try:
+            await card(bot, admin, o)
+            sent = True
+        except Exception as exc:
+            logging.warning("Admin #%s: %s", oid, type(exc).__name__)
+    if sent:
+        with conn() as c:
+            c.execute("UPDATE checks SET notified=TRUE WHERE oid=%s", (oid,))
+        try:
+            await bot.send_message(o["user_id"], f"#{oid} · Заказ открыт, передан администратору / Under manual review")
+        except Exception:
+            logging.warning("Buyer unavailable #%s", oid)
+
+
+async def payments_job(ctx):
+    with conn() as c:
+        rows = c.execute("""SELECT id,status FROM orders JOIN checks ON id=oid
+                         WHERE (status IN ('checking','paid') AND retry_at<=now())
+                         OR (status IN ('review','verified','delivery_error') AND NOT notified)
+                         ORDER BY retry_at LIMIT 50""").fetchall()
+
+    async def process(row):
+        oid = row["id"]
+        try:
+            if row["status"] == "checking":
+                await verify(oid)
+            if row["status"] == "paid":
+                await deliver(ctx.bot, oid)
+            await notify_admins(ctx.bot, oid)
+        except Exception:
+            logging.exception("Order #%s", oid)
+
+    for i in range(0, len(rows), 5):
+        await asyncio.gather(*(process(row) for row in rows[i:i+5]))
+
+
+async def shop_command(update, ctx):
+    uid = update.effective_user.id
+    msg = update.message
+    cmd = msg.text.split()[0].split("@")[0]
+    if cmd == "/orders":
+        with conn() as c:
+            rows = c.execute("""SELECT id,status,price FROM orders JOIN checks ON id=oid
+                              WHERE user_id=%s ORDER BY id DESC LIMIT 25""", (uid,)).fetchall()
+        buttons = []
+        lines = []
+        for row in rows:
+            oid = row["id"]
+            lines.append(f"#{oid} · ${row['price']} · {row['status']}")
+            if row["status"] == "awaiting":
+                buttons.append([(f"TXID #{oid}", f"tx:{oid}")])
+        if rows:
+            await msg.reply_text("\n".join(lines), reply_markup=keyboard(buttons) if buttons else None)
+        if not rows:
+            await msg.reply_text("Нет заказов / No orders")
+        return
+    if uid not in ADMINS:
+        return
+    if cmd == "/fix":
+        if len(ctx.args) != 2 or not ctx.args[0].isdigit() or not chain.normalize(ctx.args[1]):
+            await msg.reply_text("/fix 125 TXID")
+            return
+        oid = int(ctx.args[0])
+        with conn() as c:
+            o = read_order(c, oid, True)
+            if not o or o["status"] != "review":
+                return
+            c.execute("UPDATE orders SET txid=%s,status='checking' WHERE id=%s",
+                      (chain.normalize(ctx.args[1]), oid))
+            c.execute("""UPDATE checks SET submitted=now(),retry_at=now(),notified=FALSE,
+                      reason='' WHERE oid=%s""", (oid,))
+        await msg.reply_text(f"#{oid} · Повторная проверка")
+        return
+    if cmd == "/queue":
+        await queue_list(ctx.bot, uid, int(ctx.args[0]) if ctx.args and ctx.args[0].isdigit() else 0)
+        return
+    if cmd == "/cancelupload":
+        ctx.user_data.pop("upload", None)
+        await msg.reply_text("Загрузка отменена")
+        return
+    await assets_list(msg)
+
+
+async def queue_list(bot, uid, after):
+    with conn() as c:
+        rows = c.execute("""SELECT o.*,k.* FROM orders o JOIN checks k ON o.id=k.oid
+                          WHERE status IN ('verified','review','delivery_error') AND id>%s
+                          ORDER BY id LIMIT 6""", (after,)).fetchall()
+    for o in rows[:5]:
+        await card(bot, uid, o)
+    if len(rows) > 5:
+        await bot.send_message(uid, f"Далее /queue {rows[4]['id']}")
+    if not rows:
+        await bot.send_message(uid, "Очередь пуста")
+    return
+
+
+async def assets_list(msg):
+    with conn() as c:
+        assets = {(r["product"], r["language"]) for r in c.execute("SELECT * FROM materials").fetchall()}
+    for start in range(0, len(CATALOG), 15):
+        buttons = []
+        for i in range(start, min(start+15, len(CATALOG))):
+            name = CATALOG[i]
+            langs = " ".join(lang for lang in TEXTS if (name, lang) in assets)
+            buttons.append([(f"{name} · {langs or '—'}", f"asset:{i}")])
+        await msg.reply_text("Товар · загруженные языки", reply_markup=keyboard(buttons))
+
+
+async def upload(msg, ctx):
+    draft = ctx.user_data["upload"]
+    if "file" not in draft:
+        if not msg.document:
+            await msg.reply_text("Нужен документ. /cancelupload")
+            return
+        draft["file"] = msg.document.file_id
+        await msg.reply_text("Теперь отправьте инструкцию обычным текстом до 900 символов.")
+        return
+    instruction = (msg.text or "").strip()
+    if not instruction or len(instruction.encode("utf-16-le")) > 1800:
+        await msg.reply_text("Введите от 1 до 900 символов. /cancelupload")
+        return
+    draft["text"] = instruction
+    draft["token"] = secrets.token_hex(8)
+    await msg.reply_document(draft["file"], caption=instruction,
+        reply_markup=keyboard([[(f"Сохранить · {draft['name']} · {draft['lang']}", "save:" + draft["token"])]]))
+
+
+def token_for(o):
+    import hashlib
+    return hashlib.sha256(o["txid"].encode()).hexdigest()[:16]
+
+
+async def shop_button(q, ctx, uid, data):
+    action, *args = data.split(":")
+    if q.message.chat.type != "private":
+        return
+    if action == "net":
+        await network(q, uid, int(args[0]), args[1])
+        return
+    if action == "tx":
+        with conn() as c:
+            o = read_order(c, int(args[0]))
+            if not o or o["user_id"] != uid or o["status"] != "awaiting":
+                return
+            c.execute("UPDATE users SET pending_action='txid', pending_order=%s WHERE user_id=%s",
+                      (o["id"], uid))
+        await q.message.reply_text(f"#{o['id']} · {o['network']} · TXID?")
+        return
+    if uid not in ADMINS:
+        return
+    if action == "queue":
+        await queue_list(ctx.bot, uid, 0)
+        return
+    if action == "assets":
+        await assets_list(q.message)
+        return
+    if action == "asset":
+        await q.message.reply_text(CATALOG[int(args[0])], reply_markup=keyboard(
+            [[(lang, f"langfile:{args[0]}:{lang}") for lang in TEXTS]]))
+        return
+    if action == "langfile":
+        ctx.user_data["upload"] = {"name": CATALOG[int(args[0])], "lang": args[1]}
+        await q.message.reply_text("Отправьте документ. /cancelupload")
+        return
+    if action == "save":
+        draft = ctx.user_data.get("upload", {})
+        if draft.get("token") != args[0]:
+            return
+        with conn() as c:
+            rev = c.execute("""INSERT INTO materials VALUES(%s,%s,%s,%s,1)
+                            ON CONFLICT(product,language) DO UPDATE SET document=excluded.document,
+                            instruction=excluded.instruction, revision=materials.revision+1 RETURNING revision""",
+                            (draft["name"], draft["lang"], draft["file"], draft["text"])).fetchone()[0]
+        ctx.user_data.pop("upload")
+        await q.message.reply_text(f"Сохранено · версия {rev}")
+        return
+    oid = int(args[0])
+    if action == "manual":
+        with conn() as c:
+            o = read_order(c, oid)
+        if o and o["status"] == "review":
+            await q.message.reply_text(f"#{oid} · Проверьте владельца перевода и зачисление. TXID: {o['txid']}",
+                reply_markup=keyboard([[("Проверил вручную — выдать", f"accept:{oid}:{token_for(o)}")]]))
+        return
+    if action in ("credit", "accept"):
+        try:
+            result = approve(oid, uid, args[1] if action == "accept" else None)
+        except ValueError as exc:
+            result = str(exc)
+        await q.message.reply_text(result)
+        return
+    with conn() as c:
+        o = read_order(c, oid, True)
+        if action == "hold" and o["status"] == "verified":
+            c.execute("UPDATE orders SET status='review' WHERE id=%s", (oid,))
+            c.execute("UPDATE checks SET reason='Дополнительная сверка',notified=FALSE WHERE oid=%s", (oid,))
+        elif action == "retry" and o["status"] == "delivery_error":
+            c.execute("UPDATE orders SET status='paid' WHERE id=%s", (oid,))
+            c.execute("UPDATE checks SET attempts=0,retry_at=now() WHERE oid=%s", (oid,))
+        else:
+            return
+    await q.message.reply_text(f"#{oid} · Принято")
+
+
 def main():
     init()
+    payment_init()
+    for net, key in NETWORKS.items():
+        if os.getenv(key):
+            chain.recipient(net, os.environ[key])
+    if not any(os.getenv(key) for key in (*NETWORKS.values(), "BTC_ADDRESS")):
+        raise RuntimeError("Set USDT_TRC_ADDRESS, USDT_BEP_ADDRESS or BTC_ADDRESS")
+    if not ADMINS or any(x<=0 for x in ADMINS):
+        raise RuntimeError("ADMINS required")
+    if os.getenv("USDT_BEP_ADDRESS") and not os.getenv("BSC_RPC_URL","").startswith("https://"):
+        raise RuntimeError("BSC_RPC_URL required")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.info("photos: welcome=%s month=%s life=%s profile=%s prompts=%s",
                  bool(PHOTO_WELCOME), bool(PHOTO_MONTH), bool(PHOTO_LIFE), bool(PHOTO_PROFILE), bool(PHOTO_PROMPTS))
     app = Application.builder().token(BOT_TOKEN).build()
@@ -2134,6 +2582,8 @@ def main():
     app.add_handler(CommandHandler("codes", codes_cmd))
     app.add_handler(CommandHandler("broadcast", broadcast))
     app.add_handler(CommandHandler("send", send_user))
+    app.add_handler(CommandHandler(["assets","cancelupload","orders","queue","fix"], shop_command, filters=filters.ChatType.PRIVATE))
+    app.job_queue.run_repeating(payments_job, interval=10, first=2, job_kwargs={"max_instances": 1})
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & (filters.TEXT | filters.Document.ALL | filters.PHOTO) & ~filters.COMMAND, on_text))
     app.job_queue.run_repeating(kick_expired, interval=600, first=30)
