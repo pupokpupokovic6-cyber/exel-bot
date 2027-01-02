@@ -122,7 +122,14 @@ async def run():
     u.effective_user.id=4
     u.message.text="/orders"
     await b.shop_command(u,ctx)
-    assert any("checking" in x for x in fake.sent)
+    assert any(b.tr("ru","checking") in x for x in fake.sent)
+    for lang in ("en","ru","es","zh"):
+        assert all(b.tr(lang,key) for key in b.SHOP_COPY)
+    await b.shop_button(q,ctx,77,f"deny:{repeat}")
+    assert get(repeat)["status"]=="review"
+    await b.shop_button(q,ctx,77,f"decline:{repeat}:{b.token_for(get(repeat))}")
+    assert get(repeat)["status"]=="rejected"
+    assert b.tr("ru","denied") in fake.sent[-1]
     print("PASS: TRON, callbacks, queue, orders, RPC timeout")
     print("PASS: basket, amount, token, time, recipient, admin, retry, duplicate, timeout, referral and code")
 

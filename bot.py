@@ -1282,7 +1282,7 @@ async def on_button(update: Update, ctx):
         if uid not in ADMINS:
             return
     if ":" in data and data.split(":")[0] in {
-        "net","tx","manual","credit","hold","accept","retry","asset","save","langfile","assets","queue"
+        "deny","decline","net","tx","manual","credit","hold","accept","retry","asset","save","langfile","assets","queue"
     }:
         await shop_button(q, ctx, uid, data)
         return
@@ -2067,6 +2067,38 @@ def managed(oid):
 import chain
 from datetime import timezone
 from html import escape
+SHOP_COPY = {
+    "order": ("Заказ","Order","Pedido","订单"),
+    "network": ("Выбери сеть оплаты","Select a payment network","Elige la red de pago","请选择付款网络"),
+    "rate": ("Уточни курс у продавца","Ask the seller for the rate","Consulta el cambio con el vendedor","请向卖家确认汇率"),
+    "send": ("После перевода пришли TXID. Администратор проверит зачисление.","Send the TXID after payment. An admin will check the deposit.","Envía el TXID tras pagar. El administrador comprobará el ingreso.","付款后请发送 TXID。管理员将核实到账情况。"),
+    "hash": ("Пришли TXID перевода","Send the transaction ID","Envía el TXID","请发送交易哈希"),
+    "denied": ("❌ Заказ отклонён. Если ты оплатил, обратись в поддержку.","❌ Order declined. Contact support if you paid.","❌ Pedido rechazado. Si pagaste, contacta con soporte.","❌ 订单已被拒绝。如已付款，请联系客服。"),
+    "manual": ("🟠 На проверке у администратора","🟠 Under manual review","🟠 En revisión manual","🟠 人工审核中"),
+    "checking": ("⏳ Проверяем перевод до 30 минут","⏳ Checking payment for up to 30 minutes","⏳ Verificando el pago durante un máximo de 30 minutos","⏳ 正在核实转账，最多需30分钟"),
+    "empty": ("Пока нет заказов","No orders yet","Aún no tienes pedidos","暂无订单"),
+    "missing": ("Проверь номер заказа","Check order number","Verifica el número de pedido","请核对订单号"),
+    "unavailable": ("Материалы пока недоступны","Files unavailable","Archivos no disponibles","文件暂不可用"),
+    "cart": ("Проверь корзину","Check cart","Revisa el carrito","请检查购物车"),
+    "price": ("Цена не задана","Price unavailable","Precio no disponible","暂无价格"),
+    "batch": ("Корзина","Cart","Carrito","购物车"),
+    "month": ("Месяц","Monthly access","Acceso mensual","月度会员"),
+    "life": ("Навсегда","Lifetime access","Acceso permanente","永久会员"),
+    "upgrade": ("Обновление подписки","Upgrade","Mejora de suscripción","升级会员"),
+    "invoice": ("Выбор сети","Select network","Elegir red","选择网络"),
+    "awaiting": ("Ждём TXID","Awaiting TXID","Esperando TXID","等待 TXID"),
+    "paid": ("📦 Отправляем","📦 Sending","📦 Enviando","📦 发送中"),
+    "granted": ("✅ Выдано","✅ Delivered","✅ Entregado","✅ 已发送"),
+    "rejected": ("❌ Отказ","❌ Declined","❌ Rechazado","❌ 已拒绝"),
+}
+for state in ("review","verified","delivery_error"):
+    SHOP_COPY[state] = SHOP_COPY["manual"]
+
+
+def tr(lang, key):
+    return SHOP_COPY[key][("ru","en","es","zh").index(lang)]
+
+
 
 CATALOG = sorted({item[0] for _, items in PROMPTS.values() for item in items})
 NETWORKS = {"TRC20": "USDT_TRC_ADDRESS", "BEP20": "USDT_BEP_ADDRESS"}
@@ -2113,7 +2145,7 @@ def quote_order(user, plan, name, lang):
     if plan == "batch":
         items = get_cart(uid)
         if not items or any(x not in CATALOG for x in items):
-            raise ValueError("Проверьте корзину / Check cart")
+            raise ValueError(tr(lang,"cart"))
         name = json.dumps(items, ensure_ascii=False)
         price = cart_calc(uid, items)[2]
     elif plan == "prompt" and name in CATALOG:
@@ -2126,7 +2158,7 @@ def quote_order(user, plan, name, lang):
     else:
         raise ValueError("Invalid product")
     if price <= 0:
-        raise ValueError("Цена не задана / Price unavailable")
+        raise ValueError(tr(lang,"price"))
     now = utc()
     with conn() as c:
         c.execute("SELECT user_id FROM users WHERE user_id=%s FOR UPDATE", (uid,))
@@ -2135,7 +2167,7 @@ def quote_order(user, plan, name, lang):
             asset = c.execute("SELECT * FROM materials WHERE product=%s AND language=%s",
                               (item, lang)).fetchone()
             if not asset:
-                raise ValueError(f"{item} ({lang}) · Материалы ещё не загружены / Unavailable")
+                raise ValueError(f"📦 {item} ({lang}) · "+tr(lang,"unavailable"))
             files.append(asset)
         oid = c.execute("""INSERT INTO orders(user_id,username,plan,status,created_at,price,promo,prompt_name)
                         VALUES(%s,%s,%s,'invoice',%s,%s,%s,%s) RETURNING id""",
@@ -2159,8 +2191,9 @@ async def checkout(q, user, plan, name, lang):
         return
     buttons = [[(net, f"net:{oid}:{net}")] for net in NETWORKS if os.getenv(NETWORKS[net])]
     if os.getenv("BTC_ADDRESS"):
-        buttons.append([("BTC · вручную / manual", f"net:{oid}:BTC")])
-    await q.message.reply_text(f"#{oid} · {name or plan} · ${price}\nСеть / Network",
+        buttons.append([("₿ BTC · "+tr(lang,"manual"), f"net:{oid}:BTC")])
+    item = name if plan == "prompt" else tr(lang,plan)
+    await q.message.reply_text(f"🛍 {tr(lang,'order')} #{oid}\n📦 {item}\n💰 ${price}\n\n🌐 {tr(lang,'network')}",
                                reply_markup=keyboard(buttons))
 
 
@@ -2183,12 +2216,12 @@ async def network(q, uid, oid, net):
                   (wallet, net, oid))
         c.execute("UPDATE orders SET status='awaiting' WHERE id=%s", (oid,))
         c.execute("UPDATE users SET pending_action='txid', pending_order=%s WHERE user_id=%s", (oid, uid))
-    amount = f"${o['price']} · согласуйте курс / contact admin" if net == "BTC" else f"{o['price']} USDT"
+    lang = o["language"]
+    amount = f"${o['price']} · " + tr(lang,"rate") if net == "BTC" else f"{o['price']} USDT"
     await q.message.reply_text(
-        f"#{oid} · {net} · {amount}\n<code>{escape(wallet)}</code>\n"
-        "После перевода отправьте TXID. Проверка зачисления администратором.\n"
-        "Send TXID after payment. Admin verifies credit.",
-        parse_mode="HTML", reply_markup=keyboard([[(f"TXID #{oid}", f"tx:{oid}")]]))
+        f"💳 <b>{tr(lang,'order')} #{oid}</b>\n\n💰 {amount}\n🌐 {net}\n📍 <code>{escape(wallet)}</code>\n\n"
+        + tr(lang,"send"), parse_mode="HTML",
+        reply_markup=keyboard([[(f"🧾 TXID #{oid}", f"tx:{oid}")]]))
 
 
 def receive(uid, oid, value):
@@ -2198,7 +2231,7 @@ def receive(uid, oid, value):
         c.execute("SELECT user_id FROM users WHERE user_id=%s FOR UPDATE", (uid,))
         o = read_order(c, oid, True)
         if not o or o["user_id"] != uid or o["status"] != "awaiting":
-            return "Проверьте номер заказа / Check order"
+            return tr(get_lang(uid),"missing")
         last = c.execute("SELECT received FROM tx_limits WHERE uid=%s", (uid,)).fetchone()
         if last and now - last[0] < timedelta(seconds=TXID_COOLDOWN):
             return TEXTS[o["language"]]["txid_cooldown"]
@@ -2217,8 +2250,7 @@ def receive(uid, oid, value):
         c.execute("UPDATE checks SET reason=%s,submitted=%s,retry_at=%s WHERE oid=%s",
                   (reason, now, now, oid))
         c.execute("UPDATE users SET pending_action=NULL,pending_order=NULL WHERE user_id=%s", (uid,))
-    return f"#{oid} · " + ("Ручная проверка / Manual review" if reason else
-                          "Проверяем перевод до 30 минут / Checking transfer for up to 30 min")
+    return f"🧾 #{oid} · " + tr(o["language"], "manual" if reason else "checking")
 
 
 async def verify(oid):
@@ -2329,12 +2361,15 @@ async def card(bot, admin, o):
     if status == "delivery_error":
         buttons = [[("Повторить отправку", f"retry:{oid}")]]
     elif status == "verified":
-        buttons = [[("Зачислено — выдать", f"credit:{oid}")],
-                   [("Проблема → вручную", f"hold:{oid}")]]
+        buttons = [[("✅ Зачислено — выдать", f"credit:{oid}")],
+                   [("🔍 Проверить вручную", f"hold:{oid}")]]
     else:
-        buttons = [[("Начать ручную сверку", f"manual:{oid}")]]
+        buttons = [[("📦 Выдать вручную", f"manual:{oid}")]]
+    if status in ("review","verified"):
+        buttons.append([("❌ Отказать",f"deny:{oid}")])
+    label = {"review":"🟠 Ручная проверка","verified":"🟢 Сеть подтвердила перевод","delivery_error":"🔴 Ошибка выдачи"}[status]
     await bot.send_message(admin,
-        f"#{oid} · {status} · @{o['username']} ({o['user_id']})\n"
+        f"<b>{label} · #{oid}</b>\n👤 @{escape(o['username'] or '—')} ({o['user_id']})\n📦 "
         f"{escape((o['prompt_name'] or o['plan'])[:350])} · ${o['price']} · {o['network']}\n"
         f"Адрес <code>{escape(o['wallet'])}</code>\nTXID <code>{escape(o['txid'])}</code>\n"
         f"Заказ {o['opened']:%Y-%m-%d %H:%M UTC} · TXID {o['submitted']:%H:%M UTC}\n"
@@ -2358,7 +2393,7 @@ async def notify_admins(bot, oid):
         with conn() as c:
             c.execute("UPDATE checks SET notified=TRUE WHERE oid=%s", (oid,))
         try:
-            await bot.send_message(o["user_id"], f"#{oid} · Заказ открыт, передан администратору / Under manual review")
+            await bot.send_message(o["user_id"], f"📋 #{oid} · "+tr(o["language"],"manual"))
         except Exception:
             logging.warning("Buyer unavailable #%s", oid)
 
@@ -2390,6 +2425,7 @@ async def shop_command(update, ctx):
     msg = update.message
     cmd = msg.text.split()[0].split("@")[0]
     if cmd == "/orders":
+        lang = get_lang(uid)
         with conn() as c:
             rows = c.execute("""SELECT id,status,price FROM orders JOIN checks ON id=oid
                               WHERE user_id=%s ORDER BY id DESC LIMIT 25""", (uid,)).fetchall()
@@ -2397,13 +2433,13 @@ async def shop_command(update, ctx):
         lines = []
         for row in rows:
             oid = row["id"]
-            lines.append(f"#{oid} · ${row['price']} · {row['status']}")
+            lines.append(f"🧾 #{oid} · ${row['price']} · {tr(lang,row['status'])}")
             if row["status"] == "awaiting":
                 buttons.append([(f"TXID #{oid}", f"tx:{oid}")])
         if rows:
             await msg.reply_text("\n".join(lines), reply_markup=keyboard(buttons) if buttons else None)
         if not rows:
-            await msg.reply_text("Нет заказов / No orders")
+            await msg.reply_text(tr(get_lang(uid),"empty"))
         return
     if uid not in ADMINS:
         return
@@ -2496,7 +2532,7 @@ async def shop_button(q, ctx, uid, data):
                 return
             c.execute("UPDATE users SET pending_action='txid', pending_order=%s WHERE user_id=%s",
                       (o["id"], uid))
-        await q.message.reply_text(f"#{o['id']} · {o['network']} · TXID?")
+        await q.message.reply_text(f"🧾 #{o['id']} · {o['network']}\n"+tr(o["language"],"hash"))
         return
     if uid not in ADMINS:
         return
@@ -2527,6 +2563,24 @@ async def shop_button(q, ctx, uid, data):
         await q.message.reply_text(f"Сохранено · версия {rev}")
         return
     oid = int(args[0])
+    if action in ("deny","decline"):
+        with conn() as c:
+            o = read_order(c, oid, True)
+            if not o or o["status"] not in ("review","verified"):
+                return
+            if action == "decline":
+                if args[1] != token_for(o):
+                    return
+                c.execute("UPDATE orders SET status='rejected' WHERE id=%s", (oid,))
+                c.execute("UPDATE purchases SET status='rejected' WHERE order_id=%s", (oid,))
+                c.execute("UPDATE checks SET reason=%s WHERE oid=%s", (f"Отказ администратора {uid}",oid))
+        if action == "deny":
+            await q.message.reply_text(f"❌ Отклонить заказ #{oid}? Покупатель получит уведомление.",
+                reply_markup=keyboard([[("Да, отказать",f"decline:{oid}:{token_for(o)}")]]))
+        else:
+            await q.message.reply_text(f"❌ Заказ #{oid} отклонён")
+            await ctx.bot.send_message(o["user_id"], f"#{oid} · "+tr(o["language"],"denied"))
+        return
     if action == "manual":
         with conn() as c:
             o = read_order(c, oid)
